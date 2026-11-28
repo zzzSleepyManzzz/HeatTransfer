@@ -75,6 +75,25 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
+            // Transient simulation check box
+
+            ImGui::Text("Transient simulation");
+
+            ImGui::SameLine();
+
+            bool transientOn = _settingsState->SimulationConfig.InitialConditions.has_value();
+
+            if (ImGui::Checkbox("##Transient simulation", &transientOn))
+            {
+                if (transientOn)
+                    _settingsState->SimulationConfig.InitialConditions =
+                        _settingsState->TemporaryInitialConditions;
+                else
+                    _settingsState->SimulationConfig.InitialConditions = std::nullopt;
+            }
+
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
             // Add parameters, material properties, boundary and initial conditions buttons
 
             AddParametersButton();
@@ -503,9 +522,9 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            ImGui::Checkbox("Transient simulation", &_settingsState->TemporaryTransientOn);
+            const bool transientOn = _settingsState->SimulationConfig.InitialConditions.has_value();
 
-            ImGui::BeginDisabled(!_settingsState->TemporaryTransientOn);
+            ImGui::BeginDisabled(!transientOn);
 
             if (ImGui::InputDouble("Initial temperature [K]",
                                    &_settingsState->TemporaryInitialConditions.Temperature))
@@ -517,28 +536,27 @@ namespace HeatTransfer::Visualisation
             ImGui::EndDisabled();
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
-            ImGui::TextWrapped("Without initial conditions the simulation is steady state");
+            ImGui::TextWrapped("Initial conditions are only used by transient simulations");
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
             if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
             {
-                if (_settingsState->TemporaryTransientOn)
+                if (transientOn)
+                {
                     _settingsState->SimulationConfig.InitialConditions =
                         _settingsState->TemporaryInitialConditions;
-                else
-                    _settingsState->SimulationConfig.InitialConditions = std::nullopt;
+                }
 
                 ImGui::CloseCurrentPopup();
             }
+
             ImGui::SetItemDefaultFocus();
             ImGui::SameLine();
 
             if (ImGui::Button("Cancel", ImVec2(-1, 0)))
             {
                 const auto& initialConditions = _settingsState->SimulationConfig.InitialConditions;
-
-                _settingsState->TemporaryTransientOn = initialConditions.has_value();
 
                 if (initialConditions.has_value())
                     _settingsState->TemporaryInitialConditions = initialConditions.value();
