@@ -13,7 +13,7 @@ namespace HeatTransfer::Visualisation
                                  const VolumeViewState& state)
     {
         // Slices the 6 outer faces and up to 3 planes, downsamples them, and builds coloured meshes
-        // Only rebuilds on a new simulation result or a change to the colour map, planes or faces
+        // Only rebuilds on a new result or a change to the time step, colour map, planes or faces
 
         const auto& T = data->GetField(field);
         const int colormap =
@@ -24,7 +24,8 @@ namespace HeatTransfer::Visualisation
         for (int axis = 0; axis < 3; axis++)
             planeIndex[axis] = Slicer::ClampIndex(T, (SliceAxis)axis, state.PlaneIndex[axis]);
 
-        const bool upToDate = _source == data && _field == field && _showPlane == state.ShowPlane &&
+        const bool upToDate = _source == data && _timeStep == data->GetTimeStep() &&
+                              _field == field && _showPlane == state.ShowPlane &&
                               _planeIndex == planeIndex &&
                               _showOuterFaces == state.ShowOuterFaces && _colorMap == colormap;
 
@@ -70,6 +71,7 @@ namespace HeatTransfer::Visualisation
         }
 
         _source = data;
+        _timeStep = data->GetTimeStep();
         _field = field;
         _showPlane = state.ShowPlane;
         _planeIndex = planeIndex;

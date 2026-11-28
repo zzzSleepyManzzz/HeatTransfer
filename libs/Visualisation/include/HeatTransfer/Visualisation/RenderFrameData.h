@@ -24,12 +24,22 @@ namespace HeatTransfer::Visualisation
         double GetFieldMin(PlotField field);
         double GetFieldMax(PlotField field);
 
+        int GetTimeStep();
+        int GetNumberOfTimeSteps();
+        void SetTimeStep(int timeStep);
+
         const PlotSeries& GetIterations();
         const PlotSeries& GetConvergence(ConvergenceMetric metric, Core::TrackingMetric statistic);
 
     private:
         std::shared_ptr<Core::Tensor3d> _temperature;
         std::shared_ptr<Core::Tensor3d> _residual;
+
+        std::vector<std::shared_ptr<Core::Tensor3d>> _temperatureSnapshots;
+        std::vector<std::shared_ptr<Core::Tensor3d>> _residualSnapshots;
+        int _snapshotStride;
+        Core::Tensor3d::Dimensions _dimensions;
+        int _timeStep;
 
         double _temperature_min;
         double _temperature_max;

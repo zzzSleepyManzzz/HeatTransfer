@@ -6,6 +6,7 @@
 #include <tracy/Tracy.hpp>
 
 #include "HeatTransfer/Core/Tensor3dMapper.h"
+#include "HeatTransfer/Core/Tensor3dSampler.h"
 
 #include "HeatTransfer/Solver/Discretisation/Geometry.h"
 #include "HeatTransfer/Solver/Discretisation/Stencil.h"
@@ -20,6 +21,9 @@ namespace HeatTransfer::Solver
         , _materialProperties(materialProperties)
         , _boundaryCondition(boundaryCondition)
         , _initialConditions(initialConditions)
+        , _snapshotStride(Core::Tensor3dSampler::ComputeStride(
+              (Eigen::Index)parameters.Rows * parameters.Columns * parameters.Layers,
+              SNAPSHOT_POINTS))
     {
     }
 
@@ -80,6 +84,8 @@ namespace HeatTransfer::Solver
         const auto steadyStateRhs = geometry->BuildSteadyStateRhs();
         const auto heatCapacity = geometry->BuildHeatCapacity();
 
+        StoreSnapshot();
+
         for (auto timeStep = 1; timeStep <= _parameters.NumberOfTimeSteps; timeStep++)
         {
             if (stopToken.stop_requested())
@@ -105,7 +111,20 @@ namespace HeatTransfer::Solver
                                                        T.minCoeff());
 
             _timeStepMetrics.push_back(timeStepMetric);
+
+            StoreSnapshot();
         }
+    }
+
+    void ISolver::StoreSnapshot()
+    {
+        ZoneScoped;
+
+        _temperatureSnapshots.push_back(std::make_shared<Core::Tensor3d>(
+            Core::Tensor3dSampler::Downsample(*_temperatureTensor, _snapshotStride)));
+
+        _residualSnapshots.push_back(std::make_shared<Core::Tensor3d>(
+            Core::Tensor3dSampler::Downsample(*_residualTensor, _snapshotStride)));
     }
 
     void ISolver::PrintResidual()
@@ -191,6 +210,21 @@ namespace HeatTransfer::Solver
     std::shared_ptr<Core::Tensor3d> ISolver::GetResidualTensor()
     {
         return _residualTensor;
+    }
+
+    const std::vector<std::shared_ptr<Core::Tensor3d>>& ISolver::GetTemperatureSnapshots()
+    {
+        return _temperatureSnapshots;
+    }
+
+    const std::vector<std::shared_ptr<Core::Tensor3d>>& ISolver::GetResidualSnapshots()
+    {
+        return _residualSnapshots;
+    }
+
+    int ISolver::GetSnapshotStride()
+    {
+        return _snapshotStride;
     }
 
     void ISolver::IterateTemperature(std::stop_token stopToken)
