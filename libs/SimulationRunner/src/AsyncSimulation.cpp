@@ -81,6 +81,11 @@ namespace HeatTransfer::SimulationRunner
         return _simulation ? _simulation->GetCurrentIteration() : 0;
     }
 
+    int AsyncSimulation::GetCurrentTimeStep() const
+    {
+        return _simulation ? _simulation->GetCurrentTimeStep() : 0;
+    }
+
     bool AsyncSimulation::IsComplete()
     {
         std::scoped_lock lock(_resultMutex);

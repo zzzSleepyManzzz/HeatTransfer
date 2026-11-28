@@ -3,6 +3,7 @@
 #include <string>
 
 #include "HeatTransfer/Core/BoundaryConditions.h"
+#include "HeatTransfer/Core/InitialConditions.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
 
@@ -26,5 +27,7 @@ namespace HeatTransfer::Visualisation
         Core::SimulationParameters TemporaryParameters = Core::SimulationParameters::Default();
         Core::MaterialProperties TemporaryMaterialProperties = Core::MaterialProperties::Default();
         Core::BoundaryConditions TemporaryBoundaryConditions = Core::BoundaryConditions::Default();
+        Core::InitialConditions TemporaryInitialConditions = Core::InitialConditions::Default();
+        bool TemporaryTransientOn = false;
     };
 }

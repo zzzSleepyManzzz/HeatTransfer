@@ -36,6 +36,7 @@ namespace HeatTransfer::Solver
         bool IsConverged();
 
         int GetCurrentIteration() const;
+        int GetCurrentTimeStep() const;
 
         const std::vector<std::shared_ptr<Core::ErrorMetric>>& GetErrorMetrics();
         const std::vector<std::shared_ptr<Core::ResidualMetric>>& GetResidualMetrics();
@@ -58,6 +59,7 @@ namespace HeatTransfer::Solver
         Core::Tensor3d _rhs;
 
         std::atomic<int> _currentIteration = 0;
+        std::atomic<int> _currentTimeStep = 0;
 
         ISolver(const Core::SimulationParameters& parameters,
                 const Core::MaterialProperties& materialProperties,

@@ -64,7 +64,8 @@ namespace HeatTransfer::Orchestration
             }
 
             rendererModel->SetSimulationProgress(asyncSimulation->IsRunning(),
-                                                 asyncSimulation->GetCurrentIteration());
+                                                 asyncSimulation->GetCurrentIteration(),
+                                                 asyncSimulation->GetCurrentTimeStep());
 
             renderer->Render(rendererModel);
             renderer->PollEvents();
