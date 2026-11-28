@@ -28,6 +28,5 @@ namespace HeatTransfer::Visualisation
         Core::MaterialProperties TemporaryMaterialProperties = Core::MaterialProperties::Default();
         Core::BoundaryConditions TemporaryBoundaryConditions = Core::BoundaryConditions::Default();
         Core::InitialConditions TemporaryInitialConditions = Core::InitialConditions::Default();
-        bool TemporaryTransientOn = false;
     };
 }
