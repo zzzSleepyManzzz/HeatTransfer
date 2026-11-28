@@ -133,6 +133,8 @@ namespace HeatTransfer::Visualisation
 
         ImGui::SliderFloat("View scale", &state.ViewScale, 0.5f, 3.0f, "%.2f");
 
+        CreateTimeStepSlider();
+
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
 
         ImGui::Combo(
@@ -272,6 +274,31 @@ namespace HeatTransfer::Visualisation
         ImPlot::PopColormap();
     }
 
+    void PlotsPanel::CreateTimeStepSlider()
+    {
+        // Only for transient results
+
+        auto data = _model->GetRenderFrameData();
+        const int numberOfTimeSteps = data->GetNumberOfTimeSteps();
+
+        if (numberOfTimeSteps == 0)
+            return;
+
+        int timeStep = data->GetTimeStep();
+
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
+
+        if (ImGui::SliderInt("Time step", &timeStep, 0, numberOfTimeSteps))
+        {
+            data->SetTimeStep(timeStep);
+        }
+
+        ImGui::SameLine();
+        ImGui::Text("Time: %.6g s",
+                    data->GetTimeStep() * _model->GetSimulationConfig()->Parameters.TimeStep);
+    }
+
     void PlotsPanel::SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing)
     {
         // Ticks at round millimetre values on an axis whose coordinates are grid points
@@ -333,6 +360,8 @@ namespace HeatTransfer::Visualisation
         {
             state.ResetZoom = true;
         }
+
+        CreateTimeStepSlider();
 
         // ColorMap combo box, hide lines and remove lines checkboxes
 

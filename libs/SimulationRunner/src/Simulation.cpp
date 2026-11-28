@@ -47,14 +47,23 @@ namespace HeatTransfer::SimulationRunner
     std::shared_ptr<SimulationOutput> Simulation::GetOutput()
     {
         auto temperatureTensor = _solver->GetTemperatureTensor();
+        const auto& temperatureSnapshots = _solver->GetTemperatureSnapshots();
         const auto& errorMetrics = _solver->GetErrorMetrics();
 
         auto residualTensor = _solver->GetResidualTensor();
+        const auto& residualSnapshots = _solver->GetResidualSnapshots();
         const auto& residualMetrics = _solver->GetResidualMetrics();
 
+        int snapshotStride = _solver->GetSnapshotStride();
         bool isConverged = _solver->IsConverged();
 
-        return std::make_shared<SimulationOutput>(
-            temperatureTensor, errorMetrics, residualTensor, residualMetrics, isConverged);
+        return std::make_shared<SimulationOutput>(temperatureTensor,
+                                                  temperatureSnapshots,
+                                                  errorMetrics,
+                                                  residualTensor,
+                                                  residualSnapshots,
+                                                  residualMetrics,
+                                                  snapshotStride,
+                                                  isConverged);
     }
 }

@@ -3,6 +3,7 @@ find_package(Catch2 REQUIRED)
 # Unit tests
 add_executable(unit_tests
     unit/SmootherFactory_Test.cpp
+    unit/Tensor3dSampler_Test.cpp
 )
 
 target_link_libraries(unit_tests

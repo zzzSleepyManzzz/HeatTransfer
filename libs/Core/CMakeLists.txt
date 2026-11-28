@@ -6,6 +6,7 @@ add_library(Core
     src/MaterialProperties.cpp
     src/SimulationParameters.cpp
     src/Tensor3dMapper.cpp
+    src/Tensor3dSampler.cpp
 )
 
 target_include_directories(Core

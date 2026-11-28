@@ -12,9 +12,12 @@ namespace HeatTransfer::SimulationRunner
     struct SimulationOutput
     {
         std::shared_ptr<HeatTransfer::Core::Tensor3d> TemperatureTensor;
+        std::vector<std::shared_ptr<HeatTransfer::Core::Tensor3d>> TemperatureSnapshots;
         std::vector<std::shared_ptr<HeatTransfer::Core::ErrorMetric>> ErrorMetrics;
         std::shared_ptr<HeatTransfer::Core::Tensor3d> ResidualTensor;
+        std::vector<std::shared_ptr<HeatTransfer::Core::Tensor3d>> ResidualSnapshots;
         std::vector<std::shared_ptr<HeatTransfer::Core::ResidualMetric>> ResidualMetrics;
+        int SnapshotStride;
         bool IsConverged;
     };
 }
