@@ -23,6 +23,7 @@ namespace HeatTransfer::Visualisation
 
         const Core::ErrorMetric& GetFinalError();
         const Core::ResidualMetric& GetFinalResidual();
+        int GetTotalIterations();
 
         bool IsConverged();
 
@@ -35,6 +36,7 @@ namespace HeatTransfer::Visualisation
 
         Core::ErrorMetric _finalError;
         Core::ResidualMetric _finalResidual;
+        int _totalIterations;
 
         bool _isConverged;
     };

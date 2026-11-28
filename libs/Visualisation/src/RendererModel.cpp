@@ -67,10 +67,12 @@ namespace HeatTransfer::Visualisation
         _needsSimulationCancel = false;
     }
 
-    void RendererModel::SetSimulationProgress(bool isRunning, int currentIteration)
+    void
+    RendererModel::SetSimulationProgress(bool isRunning, int currentIteration, int currentTimeStep)
     {
         _isSimulationRunning = isRunning;
         _currentIteration = currentIteration;
+        _currentTimeStep = currentTimeStep;
     }
 
     bool RendererModel::IsSimulationRunning()
@@ -81,5 +83,10 @@ namespace HeatTransfer::Visualisation
     int RendererModel::GetCurrentIteration()
     {
         return _currentIteration;
+    }
+
+    int RendererModel::GetCurrentTimeStep()
+    {
+        return _currentTimeStep;
     }
 }

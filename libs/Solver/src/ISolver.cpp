@@ -85,6 +85,8 @@ namespace HeatTransfer::Solver
             if (stopToken.stop_requested())
                 return;
 
+            _currentTimeStep = timeStep;
+
             // b = steady-state rhs + heat capacity * previous temperature / 6
             _rhs = steadyStateRhs + heatCapacity * (*_temperatureTensor) / Stencil::SCALE;
 
@@ -164,6 +166,11 @@ namespace HeatTransfer::Solver
     int ISolver::GetCurrentIteration() const
     {
         return _currentIteration;
+    }
+
+    int ISolver::GetCurrentTimeStep() const
+    {
+        return _currentTimeStep;
     }
 
     const std::vector<std::shared_ptr<Core::ErrorMetric>>& ISolver::GetErrorMetrics()

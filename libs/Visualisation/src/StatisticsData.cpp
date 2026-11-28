@@ -27,6 +27,7 @@ namespace HeatTransfer::Visualisation
 
         _finalError = *errorMetrics.back();
         _finalResidual = *residualMetrics.back();
+        _totalIterations = (int)errorMetrics.size();
 
         _isConverged = output->IsConverged;
     }
@@ -59,6 +60,11 @@ namespace HeatTransfer::Visualisation
     const Core::ResidualMetric& StatisticsData::GetFinalResidual()
     {
         return _finalResidual;
+    }
+
+    int StatisticsData::GetTotalIterations()
+    {
+        return _totalIterations;
     }
 
     bool StatisticsData::IsConverged()

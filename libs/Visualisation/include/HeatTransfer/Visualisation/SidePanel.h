@@ -51,6 +51,7 @@ namespace HeatTransfer::Visualisation
         void AddParametersButton();
         void AddMaterialPropertiesButton();
         void AddBoundaryConditionsButton();
+        void AddInitialConditionsButton();
         void AddRunButton();
 
         void AddStatistics();
