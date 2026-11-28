@@ -57,6 +57,10 @@ namespace HeatTransfer::Visualisation
         PlotSeries _meanResiduals;
         PlotSeries _rmsResiduals;
 
+        void ComputeFieldRanges();
+        void PopulateTimeStepFields();
+        void
+        PopulateConvergenceSeries(const HeatTransfer::SimulationRunner::SimulationOutput& output);
         static void ComputeRange(PlotSeries& series);
     };
 }

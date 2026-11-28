@@ -20,13 +20,19 @@ namespace HeatTransfer::Visualisation
         , _dimensions(output->TemperatureTensor->dimensions())
         , _timeStep(GetNumberOfTimeSteps())
     {
-        const auto& errorMetrics = output->ErrorMetrics;
-        const auto& residualMetrics = output->ResidualMetrics;
+        ComputeFieldRanges();
 
+        if (!_temperatureSnapshots.empty())
+            PopulateTimeStepFields();
+
+        PopulateConvergenceSeries(*output);
+    }
+
+    void RenderFrameData::ComputeFieldRanges()
+    {
         const auto T = Core::Tensor3dMapper::AsVector(*_temperature);
         const auto R = Core::Tensor3dMapper::AsVector(*_residual);
 
-        // Min and max over the whole field
         _temperature_min = T.minCoeff();
         _temperature_max = T.maxCoeff();
 
@@ -44,20 +50,22 @@ namespace HeatTransfer::Visualisation
             _residual_min = std::min(_residual_min, residual.minCoeff());
             _residual_max = std::max(_residual_max, residual.maxCoeff());
         }
+    }
 
+    void RenderFrameData::PopulateTimeStepFields()
+    {
         // Populate temperature and residual tensors for the last time step
 
-        if (!_temperatureSnapshots.empty())
-        {
-            _temperature = std::make_shared<Core::Tensor3d>(_dimensions);
-            _residual = std::make_shared<Core::Tensor3d>(_dimensions);
+        _temperature = std::make_shared<Core::Tensor3d>(_dimensions);
+        _residual = std::make_shared<Core::Tensor3d>(_dimensions);
 
-            SetTimeStep(GetNumberOfTimeSteps());
-        }
+        SetTimeStep(GetNumberOfTimeSteps());
+    }
 
-        // Populate error and residual related information
-
-        for (auto errorMetric : errorMetrics)
+    void RenderFrameData::PopulateConvergenceSeries(
+        const HeatTransfer::SimulationRunner::SimulationOutput& output)
+    {
+        for (auto errorMetric : output.ErrorMetrics)
         {
             _iterations.Values.push_back((double)_iterations.Values.size() + 1.0);
             _maxErrors.Values.push_back(errorMetric->ErrorMax);
@@ -65,7 +73,7 @@ namespace HeatTransfer::Visualisation
             _rmsErrors.Values.push_back(errorMetric->ErrorRMS);
         }
 
-        for (auto residualMetric : residualMetrics)
+        for (auto residualMetric : output.ResidualMetrics)
         {
             _maxResiduals.Values.push_back(residualMetric->ResidualMax);
             _meanResiduals.Values.push_back(residualMetric->ResidualMean);
