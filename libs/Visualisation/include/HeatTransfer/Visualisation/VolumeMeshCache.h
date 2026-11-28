@@ -28,6 +28,7 @@ namespace HeatTransfer::Visualisation
 
         // What the meshes were last built from
         std::shared_ptr<RenderFrameData> _source;
+        int _timeStep;
         PlotField _field = PlotField::TEMPERATURE;
         std::array<bool, 3> _showPlane = {};
         std::array<int, 3> _planeIndex = {};

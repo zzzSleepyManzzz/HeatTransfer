@@ -44,7 +44,13 @@ namespace HeatTransfer::Solver
         std::shared_ptr<Core::Tensor3d> GetTemperatureTensor();
         std::shared_ptr<Core::Tensor3d> GetResidualTensor();
 
+        const std::vector<std::shared_ptr<Core::Tensor3d>>& GetTemperatureSnapshots();
+        const std::vector<std::shared_ptr<Core::Tensor3d>>& GetResidualSnapshots();
+        int GetSnapshotStride();
+
     protected:
+        static constexpr Eigen::Index SNAPSHOT_POINTS = 125000; // 50 x 50 x 50 points
+
         Core::SimulationParameters _parameters;
         Core::MaterialProperties _materialProperties;
         Core::BoundaryConditions _boundaryCondition;
@@ -54,6 +60,9 @@ namespace HeatTransfer::Solver
         std::vector<std::shared_ptr<Core::TimeStepMetric>> _timeStepMetrics;
         std::shared_ptr<Core::Tensor3d> _temperatureTensor;
         std::shared_ptr<Core::Tensor3d> _residualTensor;
+        std::vector<std::shared_ptr<Core::Tensor3d>> _temperatureSnapshots;
+        std::vector<std::shared_ptr<Core::Tensor3d>> _residualSnapshots;
+        int _snapshotStride;
 
         std::shared_ptr<SystemMatrix> _system;
         Core::Tensor3d _rhs;
@@ -65,6 +74,8 @@ namespace HeatTransfer::Solver
                 const Core::MaterialProperties& materialProperties,
                 const Core::BoundaryConditions& boundaryCondition,
                 const std::optional<Core::InitialConditions>& initialConditions);
+
+        void StoreSnapshot();
 
         void IterateTemperature(std::stop_token stopToken);
 

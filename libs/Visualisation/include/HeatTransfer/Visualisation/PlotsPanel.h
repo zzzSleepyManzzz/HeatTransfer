@@ -64,6 +64,7 @@ namespace HeatTransfer::Visualisation
         void ResetViewsIfNeeded();
         void ShowPlotsWindow();
         void CreateVolumeView(PlotField field);
+        void CreateTimeStepSlider();
         static void SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing);
         double GetGridSpacing();
         void CreateSurfacePlot(SurfacePlotState& state);

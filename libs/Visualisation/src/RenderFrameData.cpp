@@ -3,16 +3,23 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include <tracy/Tracy.hpp>
+
 #include "HeatTransfer/Core/Tensor3dMapper.h"
+#include "HeatTransfer/Core/Tensor3dSampler.h"
 
 namespace HeatTransfer::Visualisation
 {
     RenderFrameData::RenderFrameData(
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationOutput> output)
+        : _temperature(output->TemperatureTensor)
+        , _residual(output->ResidualTensor)
+        , _temperatureSnapshots(output->TemperatureSnapshots)
+        , _residualSnapshots(output->ResidualSnapshots)
+        , _snapshotStride(output->SnapshotStride)
+        , _dimensions(output->TemperatureTensor->dimensions())
+        , _timeStep(GetNumberOfTimeSteps())
     {
-        _temperature = output->TemperatureTensor;
-        _residual = output->ResidualTensor;
-
         const auto& errorMetrics = output->ErrorMetrics;
         const auto& residualMetrics = output->ResidualMetrics;
 
@@ -25,6 +32,28 @@ namespace HeatTransfer::Visualisation
 
         _residual_min = R.minCoeff();
         _residual_max = R.maxCoeff();
+
+        for (std::size_t i = 0; i < _temperatureSnapshots.size(); i++)
+        {
+            const auto temperature = Core::Tensor3dMapper::AsVector(*_temperatureSnapshots[i]);
+            const auto residual = Core::Tensor3dMapper::AsVector(*_residualSnapshots[i]);
+
+            _temperature_min = std::min(_temperature_min, temperature.minCoeff());
+            _temperature_max = std::max(_temperature_max, temperature.maxCoeff());
+
+            _residual_min = std::min(_residual_min, residual.minCoeff());
+            _residual_max = std::max(_residual_max, residual.maxCoeff());
+        }
+
+        // Populate temperature and residual tensors for the last time step
+
+        if (!_temperatureSnapshots.empty())
+        {
+            _temperature = std::make_shared<Core::Tensor3d>(_dimensions);
+            _residual = std::make_shared<Core::Tensor3d>(_dimensions);
+
+            SetTimeStep(GetNumberOfTimeSteps());
+        }
 
         // Populate error and residual related information
 
@@ -78,6 +107,29 @@ namespace HeatTransfer::Visualisation
     double RenderFrameData::GetFieldMax(PlotField field)
     {
         return field == PlotField::RESIDUAL ? _residual_max : _temperature_max;
+    }
+
+    int RenderFrameData::GetTimeStep()
+    {
+        return _timeStep;
+    }
+
+    int RenderFrameData::GetNumberOfTimeSteps()
+    {
+        return std::max(0, (int)_temperatureSnapshots.size() - 1);
+    }
+
+    void RenderFrameData::SetTimeStep(int timeStep)
+    {
+        ZoneScoped;
+
+        _timeStep = std::clamp(timeStep, 0, GetNumberOfTimeSteps());
+
+        *_temperature = Core::Tensor3dSampler::Upsample(
+            *_temperatureSnapshots[_timeStep], _snapshotStride, _dimensions);
+
+        *_residual = Core::Tensor3dSampler::Upsample(
+            *_residualSnapshots[_timeStep], _snapshotStride, _dimensions);
     }
 
     const PlotSeries& RenderFrameData::GetIterations()
