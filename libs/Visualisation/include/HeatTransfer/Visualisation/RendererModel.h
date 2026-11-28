@@ -32,9 +32,10 @@ namespace HeatTransfer::Visualisation
         bool NeedsSimulationCancel();
         void ClearSimulationCancel();
 
-        void SetSimulationProgress(bool isRunning, int currentIteration);
+        void SetSimulationProgress(bool isRunning, int currentIteration, int currentTimeStep);
         bool IsSimulationRunning();
         int GetCurrentIteration();
+        int GetCurrentTimeStep();
 
     private:
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationConfig> _simulationConfig;
@@ -47,5 +48,6 @@ namespace HeatTransfer::Visualisation
 
         bool _isSimulationRunning = false;
         int _currentIteration = 0;
+        int _currentTimeStep = 0;
     };
 }

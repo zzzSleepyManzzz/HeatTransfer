@@ -23,6 +23,7 @@ namespace HeatTransfer::SimulationRunner
         void Run(std::stop_token stopToken = {});
         void Print();
         int GetCurrentIteration() const;
+        int GetCurrentTimeStep() const;
 
         std::shared_ptr<SimulationOutput> GetOutput();
 

@@ -30,7 +30,7 @@ namespace HeatTransfer::Visualisation
 
         for (auto errorMetric : errorMetrics)
         {
-            _iterations.Values.push_back(errorMetric->Iteration);
+            _iterations.Values.push_back((double)_iterations.Values.size() + 1.0);
             _maxErrors.Values.push_back(errorMetric->ErrorMax);
             _meanErrors.Values.push_back(errorMetric->ErrorMean);
             _rmsErrors.Values.push_back(errorMetric->ErrorRMS);

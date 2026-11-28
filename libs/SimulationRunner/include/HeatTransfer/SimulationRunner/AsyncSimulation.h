@@ -28,6 +28,7 @@ namespace HeatTransfer::SimulationRunner
 
         bool IsRunning() const;
         int GetCurrentIteration() const;
+        int GetCurrentTimeStep() const;
 
         bool IsComplete();
         SimulationResult GetResult();

@@ -34,7 +34,11 @@ namespace HeatTransfer::Visualisation
     {
         if (_model->IsSimulationRunning())
         {
-            ImGui::Text("Simulation running... iteration %d", _model->GetCurrentIteration());
+            if (_model->GetCurrentTimeStep() > 0)
+                ImGui::Text("Simulation running... time step %d", _model->GetCurrentTimeStep());
+            else
+                ImGui::Text("Simulation running... iteration %d", _model->GetCurrentIteration());
+
             ImGui::Separator();
         }
     }
@@ -71,11 +75,12 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            // Add simulation parameters, material properties and boundary conditions button
+            // Add parameters, material properties, boundary and initial conditions buttons
 
             AddParametersButton();
             AddMaterialPropertiesButton();
             AddBoundaryConditionsButton();
+            AddInitialConditionsButton();
             AddRunButton();
         }
     }
@@ -198,6 +203,23 @@ namespace HeatTransfer::Visualisation
                     SMOOTHER_ARRAY[_settingsState->Smoother];
             }
 
+            ImGui::SeparatorText("Transient simulation");
+
+            if (ImGui::InputDouble("Time step [s]", &_settingsState->TemporaryParameters.TimeStep))
+            {
+                _settingsState->TemporaryParameters.TimeStep =
+                    std::max(1e-6, _settingsState->TemporaryParameters.TimeStep);
+            }
+            if (ImGui::InputInt("Number of time steps",
+                                &_settingsState->TemporaryParameters.NumberOfTimeSteps))
+            {
+                _settingsState->TemporaryParameters.NumberOfTimeSteps =
+                    std::max(1, _settingsState->TemporaryParameters.NumberOfTimeSteps);
+            }
+
+            ImGui::Text("Simulated time: %.6g s",
+                        parameters.NumberOfTimeSteps * parameters.TimeStep);
+
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
             if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
@@ -262,6 +284,19 @@ namespace HeatTransfer::Visualisation
             {
                 _settingsState->TemporaryMaterialProperties.ThermalConductivity =
                     std::max(1e-6, _settingsState->TemporaryMaterialProperties.ThermalConductivity);
+            }
+            if (ImGui::InputDouble("Density [kg/m³]",
+                                   &_settingsState->TemporaryMaterialProperties.Density))
+            {
+                _settingsState->TemporaryMaterialProperties.Density =
+                    std::max(1e-6, _settingsState->TemporaryMaterialProperties.Density);
+            }
+            if (ImGui::InputDouble(
+                    "Specific heat capacity [J/(kg K)]",
+                    &_settingsState->TemporaryMaterialProperties.SpecificHeatCapacity))
+            {
+                _settingsState->TemporaryMaterialProperties.SpecificHeatCapacity = std::max(
+                    1e-6, _settingsState->TemporaryMaterialProperties.SpecificHeatCapacity);
             }
             if (ImGui::InputDouble(
                     "Internal heat generation [W/m³]",
@@ -440,6 +475,83 @@ namespace HeatTransfer::Visualisation
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
+    void SidePanel::AddInitialConditionsButton()
+    {
+        if (ImGui::Button("Initial Conditions", ImVec2(-1, 0)))
+        {
+            ImGui::OpenPopup("Modify initial conditions");
+        }
+
+        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+
+        ImGui::SetNextWindowSize(ImVec2(displaySize.x * 1.0f / 3.0f, displaySize.y * 2.0f / 3.0f));
+
+        ImGui::SetNextWindowPos(
+            ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+
+        if (ImGui::BeginPopupModal(
+                "Modify initial conditions", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
+            ImGui::Text("Set new initial conditions here");
+            ImGui::Text("Press Run to start a new run with them");
+
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
+            ImGui::Separator();
+
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
+            ImGui::Checkbox("Transient simulation", &_settingsState->TemporaryTransientOn);
+
+            ImGui::BeginDisabled(!_settingsState->TemporaryTransientOn);
+
+            if (ImGui::InputDouble("Initial temperature [K]",
+                                   &_settingsState->TemporaryInitialConditions.Temperature))
+            {
+                _settingsState->TemporaryInitialConditions.Temperature =
+                    std::max(0.0, _settingsState->TemporaryInitialConditions.Temperature);
+            }
+
+            ImGui::EndDisabled();
+
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+            ImGui::TextWrapped("Without initial conditions the simulation is steady state");
+
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
+            if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
+            {
+                if (_settingsState->TemporaryTransientOn)
+                    _settingsState->SimulationConfig.InitialConditions =
+                        _settingsState->TemporaryInitialConditions;
+                else
+                    _settingsState->SimulationConfig.InitialConditions = std::nullopt;
+
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SetItemDefaultFocus();
+            ImGui::SameLine();
+
+            if (ImGui::Button("Cancel", ImVec2(-1, 0)))
+            {
+                const auto& initialConditions = _settingsState->SimulationConfig.InitialConditions;
+
+                _settingsState->TemporaryTransientOn = initialConditions.has_value();
+
+                if (initialConditions.has_value())
+                    _settingsState->TemporaryInitialConditions = initialConditions.value();
+
+                ImGui::CloseCurrentPopup();
+            }
+
+            ImGui::EndPopup();
+        }
+
+        ImGui::Dummy(ImVec2(0.0f, 5.0f));
+    }
+
     void SidePanel::AddRunButton()
     {
         const bool isRunning = _model->IsSimulationRunning();
@@ -501,7 +613,7 @@ namespace HeatTransfer::Visualisation
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
             ImGui::SeparatorText("Final error information");
-            ImGui::Text("Number of iterations : %u", finalError.Iteration);
+            ImGui::Text("Number of iterations : %d", statisticsData->GetTotalIterations());
             ImGui::Text("Final max  error     : %.4g", finalError.ErrorMax);
             ImGui::Text("Final mean error     : %.4g", finalError.ErrorMean);
             ImGui::Text("Final RMS  error     : %.4g", finalError.ErrorRMS);
@@ -509,7 +621,7 @@ namespace HeatTransfer::Visualisation
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
             ImGui::SeparatorText("Final residual information");
-            ImGui::Text("Number of iterations : %u", finalResidual.Iteration);
+            ImGui::Text("Number of iterations : %d", statisticsData->GetTotalIterations());
             ImGui::Text("Final max  residual  : %.4g", finalResidual.ResidualMax);
             ImGui::Text("Final mean residual  : %.4g", finalResidual.ResidualMean);
             ImGui::Text("Final RMS  residual  : %.4g", finalResidual.ResidualRMS);

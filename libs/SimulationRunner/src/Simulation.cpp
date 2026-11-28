@@ -31,6 +31,11 @@ namespace HeatTransfer::SimulationRunner
         return _solver->GetCurrentIteration();
     }
 
+    int Simulation::GetCurrentTimeStep() const
+    {
+        return _solver->GetCurrentTimeStep();
+    }
+
     void Simulation::Print()
     {
         if (_initialConditions.has_value())
