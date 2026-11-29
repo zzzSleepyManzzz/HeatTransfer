@@ -4,6 +4,8 @@ find_package(Catch2 REQUIRED)
 add_executable(unit_tests
     unit/SmootherFactory_Test.cpp
     unit/Tensor3dSampler_Test.cpp
+    unit/Geometry_Test.cpp
+    unit/SystemMatrix_Test.cpp
 )
 
 target_link_libraries(unit_tests
@@ -20,6 +22,7 @@ add_executable(integration_tests
     integration/SuccessiveOverRelaxation_Test.cpp
     integration/RedBlackSOR_Test.cpp
     integration/SolverRelativePerformance_Test.cpp
+    integration/TransientSimulation_Test.cpp
 )
 
 target_link_libraries(integration_tests
