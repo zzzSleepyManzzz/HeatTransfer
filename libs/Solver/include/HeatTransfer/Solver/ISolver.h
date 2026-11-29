@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cmath>
 #include <format>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -29,7 +30,8 @@ namespace HeatTransfer::Solver
         virtual ~ISolver() = default;
 
         void ComputeSteadyStateSimulation(std::stop_token stopToken = {});
-        void ComputeTransientSimulation(std::stop_token stopToken = {});
+        void ComputeTransientSimulation(std::stop_token stopToken = {},
+                                        std::function<void()> onTimeStep = {});
         void PrintResidual();
         void PrintTimeSteps();
 

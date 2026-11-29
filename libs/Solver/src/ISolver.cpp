@@ -55,7 +55,8 @@ namespace HeatTransfer::Solver
         IterateTemperature(stopToken);
     }
 
-    void ISolver::ComputeTransientSimulation(std::stop_token stopToken)
+    void ISolver::ComputeTransientSimulation(std::stop_token stopToken,
+                                             std::function<void()> onTimeStep)
     {
         ZoneScoped;
 
@@ -113,6 +114,9 @@ namespace HeatTransfer::Solver
             _timeStepMetrics.push_back(timeStepMetric);
 
             StoreSnapshot();
+
+            if (onTimeStep)
+                onTimeStep();
         }
     }
 
