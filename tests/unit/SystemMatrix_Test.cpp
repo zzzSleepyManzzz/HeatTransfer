@@ -1,0 +1,75 @@
+#include <catch2/catch_all.hpp>
+
+#include "HeatTransfer/Core/BoundaryConditions.h"
+#include "HeatTransfer/Core/MaterialProperties.h"
+#include "HeatTransfer/Core/SimulationParameters.h"
+
+#include "HeatTransfer/Solver/Discretisation/Geometry.h"
+#include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
+
+namespace HeatTransfer::Tests
+{
+    TEST_CASE("System matrix should add the heat capacity to the diagonal")
+    {
+        using HeatTransfer::Solver::Geometry;
+        using HeatTransfer::Solver::SystemMatrix;
+
+        HeatTransfer::Core::BoundaryConditions boundaryCondition =
+            HeatTransfer::Core::BoundaryConditions::Default();
+
+        HeatTransfer::Core::MaterialProperties materialProperties =
+            HeatTransfer::Core::MaterialProperties::Default();
+
+        HeatTransfer::Core::SimulationParameters parameters = {
+            .Rows = 8, .Columns = 8, .Layers = 8, .GridSpacing = 0.01, .TimeStep = 1.0};
+
+        const auto geometry = Geometry(parameters, materialProperties, boundaryCondition);
+
+        const auto fixedTemperatureMask = geometry.BuildFixedTemperatureMask();
+        const auto biotNumbers = geometry.BuildBiotNumbers();
+        const auto heatCapacity = geometry.BuildHeatCapacity();
+
+        const auto steadyState = SystemMatrix(fixedTemperatureMask, biotNumbers);
+        const auto transient =
+            SystemMatrix(fixedTemperatureMask, biotNumbers, geometry.BuildInverseFourierNumber());
+
+        const auto& steadyStateDiagonal = steadyState.GetDiagonal();
+        const auto& transientDiagonal = transient.GetDiagonal();
+
+        SECTION("Transient diagonal is the steady-state diagonal plus the heat capacity")
+        {
+            for (Eigen::Index k = 0; k < 8; k++)
+            {
+                for (Eigen::Index j = 0; j < 8; j++)
+                {
+                    for (Eigen::Index i = 0; i < 8; i++)
+                    {
+                        if (fixedTemperatureMask(i, j, k))
+                            continue;
+
+                        REQUIRE(
+                            transientDiagonal(i, j, k) ==
+                            Catch::Approx(steadyStateDiagonal(i, j, k) + heatCapacity(i, j, k)));
+                    }
+                }
+            }
+        }
+
+        SECTION("Fixed points keep a diagonal of one")
+        {
+            for (Eigen::Index k = 0; k < 8; k++)
+            {
+                for (Eigen::Index j = 0; j < 8; j++)
+                {
+                    for (Eigen::Index i = 0; i < 8; i++)
+                    {
+                        if (!fixedTemperatureMask(i, j, k))
+                            continue;
+
+                        REQUIRE(transientDiagonal(i, j, k) == 1.0);
+                    }
+                }
+            }
+        }
+    }
+}
