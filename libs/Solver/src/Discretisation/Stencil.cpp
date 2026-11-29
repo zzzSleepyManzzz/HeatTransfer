@@ -25,7 +25,7 @@ namespace HeatTransfer::Solver
         auto R = Core::Tensor3d(matrix.dimensions());
         R.setZero();
 
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for collapse(2) schedule(guided)
         for (Eigen::Index k = 0; k < layers; k++)
         {
             for (Eigen::Index j = 0; j < cols; j++)

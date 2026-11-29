@@ -45,7 +45,7 @@ namespace HeatTransfer::Solver
             const Eigen::Index coarseCols = restricted.dimension(1);
             const Eigen::Index coarseLayers = restricted.dimension(2);
 
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for collapse(2) schedule(guided)
             for (Eigen::Index k = 0; k < coarseLayers; k++)
             {
                 for (Eigen::Index j = 0; j < coarseCols; j++)
@@ -104,7 +104,7 @@ namespace HeatTransfer::Solver
             const Eigen::Index cols = fineDimensions[1];
             const Eigen::Index layers = fineDimensions[2];
 
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for collapse(2) schedule(guided)
             for (Eigen::Index k = 0; k < layers; k++)
             {
                 for (Eigen::Index j = 0; j < cols; j++)
