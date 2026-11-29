@@ -16,12 +16,12 @@ namespace HeatTransfer::SimulationRunner
     {
     }
 
-    void Simulation::Run(std::stop_token stopToken)
+    void Simulation::Run(std::stop_token stopToken, std::function<void()> onTimeStep)
     {
         ZoneScoped;
 
         if (_initialConditions.has_value())
-            _solver->ComputeTransientSimulation(stopToken);
+            _solver->ComputeTransientSimulation(stopToken, onTimeStep);
         else
             _solver->ComputeSteadyStateSimulation(stopToken);
     }

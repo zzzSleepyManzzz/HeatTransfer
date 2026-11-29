@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stop_token>
@@ -20,7 +21,7 @@ namespace HeatTransfer::SimulationRunner
     {
     public:
         Simulation(std::shared_ptr<SimulationConfig> config);
-        void Run(std::stop_token stopToken = {});
+        void Run(std::stop_token stopToken = {}, std::function<void()> onTimeStep = {});
         void Print();
         int GetCurrentIteration() const;
         int GetCurrentTimeStep() const;
