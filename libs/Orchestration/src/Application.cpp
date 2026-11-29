@@ -62,6 +62,13 @@ namespace HeatTransfer::Orchestration
                 rendererModel = std::make_shared<HeatTransfer::Visualisation::RendererModel>(
                     result.Config, result.Output, result.DurationInSeconds);
             }
+            else if (asyncSimulation->HasIntermediateResult())
+            {
+                auto result = asyncSimulation->GetIntermediateResult();
+
+                rendererModel = std::make_shared<HeatTransfer::Visualisation::RendererModel>(
+                    result.Config, result.Output, result.DurationInSeconds);
+            }
 
             rendererModel->SetSimulationProgress(asyncSimulation->IsRunning(),
                                                  asyncSimulation->GetCurrentIteration(),
