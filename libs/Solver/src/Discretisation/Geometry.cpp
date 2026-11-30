@@ -32,7 +32,7 @@ namespace HeatTransfer::Solver
         auto fixedTemperatureMask = Core::Tensor3d(rows, cols, layers);
         fixedTemperatureMask.setZero();
 
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for collapse(2) schedule(guided)
         for (Eigen::Index k = 0; k < layers; k++)
         {
             for (Eigen::Index j = 0; j < cols; j++)
@@ -129,7 +129,7 @@ namespace HeatTransfer::Solver
         const Eigen::Index cols = _parameters.Columns;
         const Eigen::Index layers = _parameters.Layers;
 
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for collapse(2) schedule(guided)
         for (Eigen::Index k = 0; k < layers; k++)
         {
             for (Eigen::Index j = 0; j < cols; j++)
@@ -221,7 +221,7 @@ namespace HeatTransfer::Solver
         auto rhs = Core::Tensor3d(rows, cols, layers);
         rhs.setZero();
 
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for collapse(2) schedule(guided)
         for (Eigen::Index k = 0; k < layers; k++)
         {
             for (Eigen::Index j = 0; j < cols; j++)
@@ -283,7 +283,7 @@ namespace HeatTransfer::Solver
 
         auto capacity = Core::Tensor3d(rows, cols, layers);
 
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for collapse(2) schedule(guided)
         for (Eigen::Index k = 0; k < layers; k++)
         {
             for (Eigen::Index j = 0; j < cols; j++)
