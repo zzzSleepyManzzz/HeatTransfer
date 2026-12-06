@@ -1,10 +1,12 @@
 find_package(OpenMP REQUIRED)
+find_package(libigl REQUIRED)
 
 add_library(Solver
     src/ISolver.cpp
     src/Discretisation/Stencil.cpp
     src/Discretisation/Geometry.cpp
     src/Discretisation/SystemMatrix.cpp
+    src/Discretisation/Voxeliser.cpp
     src/MultigridPreconditioner.cpp
     src/MultigridPreconditionedConjugateGradientSolver.cpp
     src/Smoothers/Jacobi.cpp
@@ -22,6 +24,7 @@ target_link_libraries(Solver
     PUBLIC Core
     PUBLIC Eigen3::Eigen
     PRIVATE OpenMP::OpenMP_CXX
+    PRIVATE igl::core
 
     PRIVATE Tracy::TracyClient
 )
