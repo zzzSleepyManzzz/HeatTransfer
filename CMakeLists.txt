@@ -15,6 +15,7 @@ find_package(Tracy REQUIRED)
 add_compile_definitions(TRACY_ENABLE)
 
 add_subdirectory(libs/Core)
+add_subdirectory(libs/IO)
 add_subdirectory(libs/SimulationRunner)
 add_subdirectory(libs/Solver)
 add_subdirectory(libs/Visualisation)
