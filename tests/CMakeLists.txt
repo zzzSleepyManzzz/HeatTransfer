@@ -7,6 +7,7 @@ add_executable(unit_tests
     unit/Geometry_Test.cpp
     unit/SystemMatrix_Test.cpp
     unit/StlReader_Test.cpp
+    unit/Voxeliser_Test.cpp
 )
 
 target_link_libraries(unit_tests

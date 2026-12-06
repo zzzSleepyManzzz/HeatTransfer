@@ -15,7 +15,6 @@ namespace HeatTransfer::IO
     public:
         StlReader() = delete;
 
-        // Reads the triangles of an ASCII or binary STL file, in the units of the file
         static std::vector<Core::Triangle> Read(const std::filesystem::path& path);
 
     private:
