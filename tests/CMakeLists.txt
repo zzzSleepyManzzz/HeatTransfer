@@ -6,11 +6,13 @@ add_executable(unit_tests
     unit/Tensor3dSampler_Test.cpp
     unit/Geometry_Test.cpp
     unit/SystemMatrix_Test.cpp
+    unit/StlReader_Test.cpp
 )
 
 target_link_libraries(unit_tests
     PRIVATE Catch2::Catch2WithMain
     HeatTransfer::Core
+    HeatTransfer::IO
     HeatTransfer::Solver
     HeatTransfer::SimulationRunner
 )
