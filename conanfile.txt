@@ -2,6 +2,8 @@
 eigen/3.4.0
 catch2/3.5.1
 
+libigl/2.6.0
+
 glfw/3.4
 glad/2.0.8
 imgui/1.92.9b
@@ -13,6 +15,7 @@ tracy/0.13.1
 [options]
 imgui/*:with_glfw=True
 imgui/*:with_opengl3=True
+libigl/*:header_only=True
 
 [generators]
 CMakeDeps
