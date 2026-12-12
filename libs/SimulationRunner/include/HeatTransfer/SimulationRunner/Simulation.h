@@ -4,11 +4,13 @@
 #include <memory>
 #include <optional>
 #include <stop_token>
+#include <vector>
 
 #include "HeatTransfer/Core/BoundaryConditions.h"
 #include "HeatTransfer/Core/InitialConditions.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
+#include "HeatTransfer/Core/Triangle.h"
 
 #include "HeatTransfer/SimulationRunner/SimulationConfig.h"
 #include "HeatTransfer/SimulationRunner/SimulationOutput.h"
@@ -33,6 +35,7 @@ namespace HeatTransfer::SimulationRunner
         Core::MaterialProperties _materialProperties;
         Core::BoundaryConditions _boundaryCondition;
         std::optional<Core::InitialConditions> _initialConditions;
+        std::optional<std::vector<Core::Triangle>> _partGeometry;
         std::shared_ptr<Solver::ISolver> _solver;
     };
 }

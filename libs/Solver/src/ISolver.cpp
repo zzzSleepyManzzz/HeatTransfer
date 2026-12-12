@@ -10,17 +10,20 @@
 
 #include "HeatTransfer/Solver/Discretisation/Geometry.h"
 #include "HeatTransfer/Solver/Discretisation/Stencil.h"
+#include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
 namespace HeatTransfer::Solver
 {
     ISolver::ISolver(const Core::SimulationParameters& parameters,
                      const Core::MaterialProperties& materialProperties,
                      const Core::BoundaryConditions& boundaryCondition,
-                     const std::optional<Core::InitialConditions>& initialConditions)
+                     const std::optional<Core::InitialConditions>& initialConditions,
+                     const std::optional<std::vector<Core::Triangle>>& partGeometry)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
         , _boundaryCondition(boundaryCondition)
         , _initialConditions(initialConditions)
+        , _partGeometry(partGeometry)
         , _snapshotStride(Core::Tensor3dSampler::ComputeStride(
               (Eigen::Index)parameters.Rows * parameters.Columns * parameters.Layers,
               SNAPSHOT_POINTS))
@@ -41,18 +44,28 @@ namespace HeatTransfer::Solver
         _residualTensor = std::make_shared<Core::Tensor3d>(rows, columns, layers);
         _residualTensor->setZero();
 
-        const auto geometry =
-            std::make_shared<Geometry>(_parameters, _materialProperties, _boundaryCondition);
+        const auto solidMask = BuildSolidMask();
+
+        const auto geometry = std::make_shared<Geometry>(
+            _parameters, _materialProperties, _boundaryCondition, solidMask);
 
         geometry->ApplyFixedTemperatures(*_temperatureTensor);
 
-        _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
-                                                 geometry->BuildBiotNumbers());
+        _system = std::make_shared<SystemMatrix>(
+            geometry->BuildFixedTemperatureMask(), solidMask, geometry->BuildBiotNumbers());
         _rhs = geometry->BuildSteadyStateRhs();
 
         Initialise();
 
         IterateTemperature(stopToken);
+    }
+
+    Core::Tensor3d ISolver::BuildSolidMask() const
+    {
+        if (!_partGeometry.has_value())
+            return Voxeliser::BuildFullMask(_parameters);
+
+        return Voxeliser::BuildSolidMask(_partGeometry.value(), _parameters);
     }
 
     void ISolver::ComputeTransientSimulation(std::stop_token stopToken,
@@ -73,12 +86,15 @@ namespace HeatTransfer::Solver
         _residualTensor = std::make_shared<Core::Tensor3d>(rows, columns, layers);
         _residualTensor->setZero();
 
-        const auto geometry =
-            std::make_shared<Geometry>(_parameters, _materialProperties, _boundaryCondition);
+        const auto solidMask = BuildSolidMask();
+
+        const auto geometry = std::make_shared<Geometry>(
+            _parameters, _materialProperties, _boundaryCondition, solidMask);
 
         geometry->ApplyFixedTemperatures(*_temperatureTensor);
 
         _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
+                                                 solidMask,
                                                  geometry->BuildBiotNumbers(),
                                                  geometry->BuildInverseFourierNumber());
 

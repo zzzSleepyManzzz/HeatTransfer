@@ -54,8 +54,9 @@ namespace HeatTransfer::Solver
 
         const auto& T = matrix;
         const auto& D = system.GetDiagonal();
+        const auto& G = system.GetNeighbourCoefficients();
 
-        return rhs(i, j, k) - (D(i, j, k) * T(i, j, k) - SumNeighbours(T, i, j, k)) / SCALE;
+        return rhs(i, j, k) - (D(i, j, k) * T(i, j, k) - SumNeighbours(T, G, i, j, k)) / SCALE;
     }
 
     double Stencil::LocalSolve(const Core::Tensor3d& matrix,
@@ -69,94 +70,139 @@ namespace HeatTransfer::Solver
 
         const auto& T = matrix;
         const auto& D = system.GetDiagonal();
+        const auto& G = system.GetNeighbourCoefficients();
 
-        return (SumNeighbours(T, i, j, k) + SCALE * rhs(i, j, k)) / D(i, j, k);
+        return (SumNeighbours(T, G, i, j, k) + SCALE * rhs(i, j, k)) / D(i, j, k);
     }
 
     double Stencil::SumNeighbours(const Core::Tensor3d& matrix,
+                                  const SystemMatrix::NeighbourCoefficients& neighbourCoefficients,
                                   Eigen::Index i,
                                   Eigen::Index j,
                                   Eigen::Index k)
     {
         // Sum of the neighbours of a point, each multiplied by its coefficient
+        // The coefficient with a previous neighbour is stored at that neighbour
 
         const Eigen::Index rows = matrix.dimension(0);
         const Eigen::Index cols = matrix.dimension(1);
         const Eigen::Index layers = matrix.dimension(2);
 
         const auto& T = matrix;
-
-        // The coefficient of a neighbour is the product of the weights of the other two directions
-        const double gi = Weight(j, cols) * Weight(k, layers);
-        const double gj = Weight(i, rows) * Weight(k, layers);
-        const double gk = Weight(i, rows) * Weight(j, cols);
+        const auto& G = neighbourCoefficients;
 
         double sum = 0.0;
 
         if (i > 0)
-            sum += gi * T(i - 1, j, k);
+            sum += G.I(i - 1, j, k) * T(i - 1, j, k);
 
         if (i < rows - 1)
-            sum += gi * T(i + 1, j, k);
+            sum += G.I(i, j, k) * T(i + 1, j, k);
 
         if (j > 0)
-            sum += gj * T(i, j - 1, k);
+            sum += G.J(i, j - 1, k) * T(i, j - 1, k);
 
         if (j < cols - 1)
-            sum += gj * T(i, j + 1, k);
+            sum += G.J(i, j, k) * T(i, j + 1, k);
 
         if (k > 0)
-            sum += gk * T(i, j, k - 1);
+            sum += G.K(i, j, k - 1) * T(i, j, k - 1);
 
         if (k < layers - 1)
-            sum += gk * T(i, j, k + 1);
+            sum += G.K(i, j, k) * T(i, j, k + 1);
 
         return sum;
     }
 
-    double Stencil::SumNeighbourCoefficients(const Core::Tensor3d& matrix,
-                                             Eigen::Index i,
-                                             Eigen::Index j,
-                                             Eigen::Index k)
+    double Stencil::SumNeighbourCoefficients(
+        const SystemMatrix::NeighbourCoefficients& neighbourCoefficients,
+        Eigen::Index i,
+        Eigen::Index j,
+        Eigen::Index k)
     {
         // Sum of the coefficients of the neighbours of a point
 
-        const Eigen::Index rows = matrix.dimension(0);
-        const Eigen::Index cols = matrix.dimension(1);
-        const Eigen::Index layers = matrix.dimension(2);
+        const auto& G = neighbourCoefficients;
 
-        // The coefficient of a neighbour is the product of the weights of the other two directions
-        const double gi = Weight(j, cols) * Weight(k, layers);
-        const double gj = Weight(i, rows) * Weight(k, layers);
-        const double gk = Weight(i, rows) * Weight(j, cols);
+        const Eigen::Index rows = G.I.dimension(0);
+        const Eigen::Index cols = G.I.dimension(1);
+        const Eigen::Index layers = G.I.dimension(2);
 
         double sum = 0.0;
 
         if (i > 0)
-            sum += gi;
+            sum += G.I(i - 1, j, k);
 
         if (i < rows - 1)
-            sum += gi;
+            sum += G.I(i, j, k);
 
         if (j > 0)
-            sum += gj;
+            sum += G.J(i, j - 1, k);
 
         if (j < cols - 1)
-            sum += gj;
+            sum += G.J(i, j, k);
 
         if (k > 0)
-            sum += gk;
+            sum += G.K(i, j, k - 1);
 
         if (k < layers - 1)
-            sum += gk;
+            sum += G.K(i, j, k);
 
         return sum;
     }
 
-    double Stencil::Weight(Eigen::Index index, Eigen::Index size)
+    double Stencil::NeighbourCoefficientI(const Core::Tensor3d& solidMask,
+                                          Eigen::Index i,
+                                          Eigen::Index j,
+                                          Eigen::Index k)
     {
-        // A point on a face owns half a cell in that direction
-        return (index == 0 || index == size - 1) ? 0.5 : 1.0;
+        // Coefficient between point (i, j, k) and (i + 1, j, k). It is the area of the face between
+        // their control volumes, as a fraction of dx^2. Each of the 4 cells around the edge joining
+        // the points holds a quarter
+
+        return (GetCell(solidMask, i, j - 1, k - 1) + GetCell(solidMask, i, j, k - 1) +
+                GetCell(solidMask, i, j - 1, k) + GetCell(solidMask, i, j, k)) /
+               4.0;
+    }
+
+    double Stencil::NeighbourCoefficientJ(const Core::Tensor3d& solidMask,
+                                          Eigen::Index i,
+                                          Eigen::Index j,
+                                          Eigen::Index k)
+    {
+        // Coefficient between point (i, j, k) and (i, j + 1, k)
+
+        return (GetCell(solidMask, i - 1, j, k - 1) + GetCell(solidMask, i, j, k - 1) +
+                GetCell(solidMask, i - 1, j, k) + GetCell(solidMask, i, j, k)) /
+               4.0;
+    }
+
+    double Stencil::NeighbourCoefficientK(const Core::Tensor3d& solidMask,
+                                          Eigen::Index i,
+                                          Eigen::Index j,
+                                          Eigen::Index k)
+    {
+        // Coefficient between point (i, j, k) and (i, j, k + 1)
+
+        return (GetCell(solidMask, i - 1, j - 1, k) + GetCell(solidMask, i, j - 1, k) +
+                GetCell(solidMask, i - 1, j, k) + GetCell(solidMask, i, j, k)) /
+               4.0;
+    }
+
+    double Stencil::GetCell(const Core::Tensor3d& solidMask,
+                            Eigen::Index i,
+                            Eigen::Index j,
+                            Eigen::Index k)
+    {
+        // Cells outside the grid are empty
+
+        if (i < 0 || j < 0 || k < 0 || i >= solidMask.dimension(0) || j >= solidMask.dimension(1) ||
+            k >= solidMask.dimension(2))
+        {
+            return 0.0;
+        }
+
+        return solidMask(i, j, k);
     }
 
     bool Stencil::IsOnFace(Core::Face face,
@@ -188,47 +234,28 @@ namespace HeatTransfer::Solver
         }
     }
 
-    double Stencil::FaceArea(Core::Face face,
-                             const Core::Tensor3d::Dimensions& dimensions,
+    double Stencil::FaceArea(const Core::Tensor3d& solidMask,
                              Eigen::Index i,
                              Eigen::Index j,
                              Eigen::Index k)
     {
-        // Area of the control volume of a point that lies on a face, as a fraction of dx^2
+        // There are no cells beyond the face, so the control volume is half a cell thick
 
-        const double wi = Weight(i, dimensions[0]);
-        const double wj = Weight(j, dimensions[1]);
-        const double wk = Weight(k, dimensions[2]);
-
-        switch (face)
-        {
-            case Core::Face::LEFT:
-            case Core::Face::RIGHT:
-                return wi * wk;
-            case Core::Face::TOP:
-            case Core::Face::BOTTOM:
-                return wi * wj;
-            case Core::Face::FRONT:
-            case Core::Face::BACK:
-                return wj * wk;
-            default:
-                throw std::runtime_error("Invalid face");
-        }
+        return 2.0 * ControlVolume(solidMask, i, j, k);
     }
 
-    double Stencil::ControlVolume(const Core::Tensor3d::Dimensions& dimensions,
+    double Stencil::ControlVolume(const Core::Tensor3d& solidMask,
                                   Eigen::Index i,
                                   Eigen::Index j,
                                   Eigen::Index k)
     {
-        // Volume of the control volume of a point, as a fraction of dx^3
-        // Denoted as w in equations
+        // Each of the 8 cells around the point holds an eighth of the control volume
 
-        const double wi = Weight(i, dimensions[0]);
-        const double wj = Weight(j, dimensions[1]);
-        const double wk = Weight(k, dimensions[2]);
-
-        return wi * wj * wk;
+        return (GetCell(solidMask, i - 1, j - 1, k - 1) + GetCell(solidMask, i, j - 1, k - 1) +
+                GetCell(solidMask, i - 1, j, k - 1) + GetCell(solidMask, i, j, k - 1) +
+                GetCell(solidMask, i - 1, j - 1, k) + GetCell(solidMask, i, j - 1, k) +
+                GetCell(solidMask, i - 1, j, k) + GetCell(solidMask, i, j, k)) /
+               8.0;
     }
 
     void Stencil::ZeroFixedCells(Core::Tensor3d& matrix, const Core::Tensor3d& fixedTemperatureMask)

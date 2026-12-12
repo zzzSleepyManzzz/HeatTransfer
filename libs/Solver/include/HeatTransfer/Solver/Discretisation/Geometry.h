@@ -14,7 +14,8 @@ namespace HeatTransfer::Solver
     public:
         Geometry(const Core::SimulationParameters& parameters,
                  const Core::MaterialProperties& materialProperties,
-                 const Core::BoundaryConditions& boundaryConditions);
+                 const Core::BoundaryConditions& boundaryConditions,
+                 Core::Tensor3d solidMask);
 
         Core::Tensor3d BuildFixedTemperatureMask() const;
         SystemMatrix::BiotNumbers BuildBiotNumbers() const;
@@ -29,6 +30,7 @@ namespace HeatTransfer::Solver
         Core::MaterialProperties _materialProperties;
         Core::BoundaryConditions _boundaryConditions;
         Core::Tensor3d::Dimensions _dimensions;
+        Core::Tensor3d _solidMask;
 
         bool HasFixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const;
 
