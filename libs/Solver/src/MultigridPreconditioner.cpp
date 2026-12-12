@@ -1,5 +1,6 @@
 #include "HeatTransfer/Solver/MultigridPreconditioner.h"
 
+#include <algorithm>
 #include <array>
 
 #include <tracy/Tracy.hpp>
@@ -130,16 +131,92 @@ namespace HeatTransfer::Solver
             return prolongated;
         }
 
-        Core::Tensor3d CoarsenMask(const Core::Tensor3d& mask)
+        Core::Tensor3d CoarsenFixedTemperatureMask(const Core::Tensor3d& mask)
         {
-            // A coarse cell is fixed if any fine cell it restricts from is fixed. Faces that are
+            // A coarse point is fixed if any fine point it restricts from is fixed. Faces that are
             // adiabatic on the fine grid stay adiabatic on the coarse grid
+
             Core::Tensor3d coarseMask = Restrict(mask);
 
             auto M = Core::Tensor3dMapper::AsVector(coarseMask);
             M = (M.array() > 0.0).cast<double>();
 
             return coarseMask;
+        }
+
+        Core::Tensor3d CoarsenSolidMask(const Core::Tensor3d& solidMask,
+                                        const Core::Tensor3d::Dimensions& coarseDimensions)
+        {
+            // Each coarse cell is the average of the 8 fine cells it covers
+
+            ZoneScoped;
+
+            const Eigen::Index rows = solidMask.dimension(0);
+            const Eigen::Index cols = solidMask.dimension(1);
+            const Eigen::Index layers = solidMask.dimension(2);
+
+            // One cell fewer than grid points along each axis
+            Core::Tensor3d coarseMask(
+                coarseDimensions[0] - 1, coarseDimensions[1] - 1, coarseDimensions[2] - 1);
+
+            const Eigen::Index coarseRows = coarseMask.dimension(0);
+            const Eigen::Index coarseCols = coarseMask.dimension(1);
+            const Eigen::Index coarseLayers = coarseMask.dimension(2);
+
+#pragma omp parallel for collapse(2) schedule(guided)
+            for (Eigen::Index k = 0; k < coarseLayers; k++)
+            {
+                for (Eigen::Index j = 0; j < coarseCols; j++)
+                {
+                    const Eigen::Index K0 = 2 * k;
+                    const Eigen::Index K1 = std::min(K0 + 1, layers - 1);
+                    const Eigen::Index J0 = 2 * j;
+                    const Eigen::Index J1 = std::min(J0 + 1, cols - 1);
+
+                    for (Eigen::Index i = 0; i < coarseRows; i++)
+                    {
+                        const Eigen::Index I0 = 2 * i;
+                        const Eigen::Index I1 = std::min(I0 + 1, rows - 1);
+
+                        coarseMask(i, j, k) =
+                            0.125 *
+                            (solidMask(I0, J0, K0) + solidMask(I1, J0, K0) + solidMask(I0, J1, K0) +
+                             solidMask(I1, J1, K0) + solidMask(I0, J0, K1) + solidMask(I1, J0, K1) +
+                             solidMask(I0, J1, K1) + solidMask(I1, J1, K1));
+                    }
+                }
+            }
+
+            return coarseMask;
+        }
+
+        Core::Tensor3d UnfixEmptyPoints(const Core::Tensor3d& fixedTemperatureMask,
+                                        const Core::Tensor3d& solidMask)
+        {
+            ZoneScoped;
+
+            const Eigen::Index rows = fixedTemperatureMask.dimension(0);
+            const Eigen::Index cols = fixedTemperatureMask.dimension(1);
+            const Eigen::Index layers = fixedTemperatureMask.dimension(2);
+
+            auto mask = fixedTemperatureMask;
+
+#pragma omp parallel for collapse(2) schedule(guided)
+            for (Eigen::Index k = 0; k < layers; k++)
+            {
+                for (Eigen::Index j = 0; j < cols; j++)
+                {
+                    for (Eigen::Index i = 0; i < rows; i++)
+                    {
+                        if (Stencil::ControlVolume(solidMask, i, j, k) == 0.0)
+                        {
+                            mask(i, j, k) = 0.0;
+                        }
+                    }
+                }
+            }
+
+            return mask;
         }
 
         SystemMatrix CoarsenSystem(const SystemMatrix& fine)
@@ -153,9 +230,14 @@ namespace HeatTransfer::Solver
             // 1 / Fo = pow(h, 2) / (alpha * dt), so the coarse grid multiplies it by 2^2 = 4
             const double inverseFourierNumber = fine.GetInverseFourierNumber() * 4.0;
 
-            auto coarseMask = CoarsenMask(fine.GetFixedTemperatureMask());
+            auto coarseFixedTemperatureMask = CoarsenFixedTemperatureMask(
+                UnfixEmptyPoints(fine.GetFixedTemperatureMask(), fine.GetSolidMask()));
 
-            return SystemMatrix(coarseMask, biotNumbers, inverseFourierNumber);
+            auto coarseSolidMask =
+                CoarsenSolidMask(fine.GetSolidMask(), coarseFixedTemperatureMask.dimensions());
+
+            return SystemMatrix(
+                coarseFixedTemperatureMask, coarseSolidMask, biotNumbers, inverseFourierNumber);
         }
     }
 

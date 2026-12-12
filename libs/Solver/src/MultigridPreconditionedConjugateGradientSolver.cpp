@@ -13,8 +13,10 @@ namespace HeatTransfer::Solver
         const Core::SimulationParameters& parameters,
         const Core::MaterialProperties& materialProperties,
         const Core::BoundaryConditions& boundaryCondition,
-        const std::optional<Core::InitialConditions>& initialConditions)
-        : ISolver(parameters, materialProperties, boundaryCondition, initialConditions)
+        const std::optional<Core::InitialConditions>& initialConditions,
+        const std::optional<std::vector<Core::Triangle>>& partGeometry)
+        : ISolver(
+              parameters, materialProperties, boundaryCondition, initialConditions, partGeometry)
         , _preconditioner(std::make_shared<MultigridPreconditioner>(
               Smoothers::SmootherFactory(parameters.Smoother, parameters.RelaxationFactor)
                   .Create()))

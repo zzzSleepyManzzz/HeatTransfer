@@ -11,8 +11,13 @@ namespace HeatTransfer::SimulationRunner
         , _materialProperties(config->MaterialProperties)
         , _boundaryCondition(config->BoundaryConditions)
         , _initialConditions(config->InitialConditions)
+        , _partGeometry(config->PartGeometry)
         , _solver(std::make_shared<Solver::MultigridPreconditionedConjugateGradientSolver>(
-              _parameters, _materialProperties, _boundaryCondition, _initialConditions))
+              _parameters,
+              _materialProperties,
+              _boundaryCondition,
+              _initialConditions,
+              _partGeometry))
     {
     }
 

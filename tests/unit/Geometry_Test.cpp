@@ -6,6 +6,7 @@
 #include "HeatTransfer/Core/Tensor3dMapper.h"
 
 #include "HeatTransfer/Solver/Discretisation/Geometry.h"
+#include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
 namespace HeatTransfer::Tests
 {
@@ -13,6 +14,7 @@ namespace HeatTransfer::Tests
     {
         using HeatTransfer::Core::Tensor3dMapper;
         using HeatTransfer::Solver::Geometry;
+        using HeatTransfer::Solver::Voxeliser;
 
         HeatTransfer::Core::BoundaryConditions boundaryCondition =
             HeatTransfer::Core::BoundaryConditions::Default();
@@ -23,7 +25,10 @@ namespace HeatTransfer::Tests
         HeatTransfer::Core::SimulationParameters parameters = {
             .Rows = 4, .Columns = 5, .Layers = 6, .GridSpacing = 0.1, .TimeStep = 0.01};
 
-        const auto geometry = Geometry(parameters, materialProperties, boundaryCondition);
+        const auto geometry = Geometry(parameters,
+                                       materialProperties,
+                                       boundaryCondition,
+                                       Voxeliser::BuildFullMask(parameters));
 
         SECTION("Inverse Fourier number is pow(h, 2) / (alpha * dt)")
         {

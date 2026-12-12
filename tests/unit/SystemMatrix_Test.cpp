@@ -6,6 +6,7 @@
 
 #include "HeatTransfer/Solver/Discretisation/Geometry.h"
 #include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
+#include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
 namespace HeatTransfer::Tests
 {
@@ -13,6 +14,7 @@ namespace HeatTransfer::Tests
     {
         using HeatTransfer::Solver::Geometry;
         using HeatTransfer::Solver::SystemMatrix;
+        using HeatTransfer::Solver::Voxeliser;
 
         HeatTransfer::Core::BoundaryConditions boundaryCondition =
             HeatTransfer::Core::BoundaryConditions::Default();
@@ -23,15 +25,18 @@ namespace HeatTransfer::Tests
         HeatTransfer::Core::SimulationParameters parameters = {
             .Rows = 8, .Columns = 8, .Layers = 8, .GridSpacing = 0.01, .TimeStep = 1.0};
 
-        const auto geometry = Geometry(parameters, materialProperties, boundaryCondition);
+        const auto solidMask = Voxeliser::BuildFullMask(parameters);
+
+        const auto geometry =
+            Geometry(parameters, materialProperties, boundaryCondition, solidMask);
 
         const auto fixedTemperatureMask = geometry.BuildFixedTemperatureMask();
         const auto biotNumbers = geometry.BuildBiotNumbers();
         const auto heatCapacity = geometry.BuildHeatCapacity();
 
-        const auto steadyState = SystemMatrix(fixedTemperatureMask, biotNumbers);
-        const auto transient =
-            SystemMatrix(fixedTemperatureMask, biotNumbers, geometry.BuildInverseFourierNumber());
+        const auto steadyState = SystemMatrix(fixedTemperatureMask, solidMask, biotNumbers);
+        const auto transient = SystemMatrix(
+            fixedTemperatureMask, solidMask, biotNumbers, geometry.BuildInverseFourierNumber());
 
         const auto& steadyStateDiagonal = steadyState.GetDiagonal();
         const auto& transientDiagonal = transient.GetDiagonal();

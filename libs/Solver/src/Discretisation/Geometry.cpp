@@ -1,6 +1,7 @@
 #include "HeatTransfer/Solver/Discretisation/Geometry.h"
 
 #include <stdexcept>
+#include <utility>
 
 #include <tracy/Tracy.hpp>
 
@@ -11,14 +12,21 @@ namespace HeatTransfer::Solver
 {
     Geometry::Geometry(const Core::SimulationParameters& parameters,
                        const Core::MaterialProperties& materialProperties,
-                       const Core::BoundaryConditions& boundaryConditions)
+                       const Core::BoundaryConditions& boundaryConditions,
+                       Core::Tensor3d solidMask)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
         , _boundaryConditions(boundaryConditions)
         , _dimensions(parameters.Rows, parameters.Columns, parameters.Layers)
+        , _solidMask(std::move(solidMask))
     {
         if (!_boundaryConditions.IsWellPosed())
             throw std::invalid_argument("Problem is ill-posed");
+
+        if (_solidMask.dimension(0) != parameters.Rows - 1 ||
+            _solidMask.dimension(1) != parameters.Columns - 1 ||
+            _solidMask.dimension(2) != parameters.Layers - 1)
+            throw std::invalid_argument("Solid mask needs one cell fewer than grid points");
     }
 
     Core::Tensor3d Geometry::BuildFixedTemperatureMask() const
@@ -233,7 +241,7 @@ namespace HeatTransfer::Solver
 
                     double b = 0;
 
-                    double w = Stencil::ControlVolume(_dimensions, i, j, k);
+                    double w = Stencil::ControlVolume(_solidMask, i, j, k);
                     double heatGenerationTerm = w * pow(h_coeff, 2) * q_g / k_coeff;
 
                     b += heatGenerationTerm;
@@ -244,7 +252,7 @@ namespace HeatTransfer::Solver
                             continue;
 
                         const auto& faceBoundaryCondition = _boundaryConditions.GetFace(face);
-                        const double area = Stencil::FaceArea(face, _dimensions, i, j, k);
+                        const double area = Stencil::FaceArea(_solidMask, i, j, k);
 
                         if (faceBoundaryCondition.Type == Core::BoundaryType::HEAT_FLUX)
                         {
@@ -291,7 +299,7 @@ namespace HeatTransfer::Solver
                 for (Eigen::Index i = 0; i < rows; i++)
                 {
                     capacity(i, j, k) =
-                        Stencil::ControlVolume(_dimensions, i, j, k) * inverseFourierNumber;
+                        Stencil::ControlVolume(_solidMask, i, j, k) * inverseFourierNumber;
                 }
             }
         }

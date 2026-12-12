@@ -18,6 +18,7 @@
 #include "HeatTransfer/Core/SimulationParameters.h"
 #include "HeatTransfer/Core/Tensor3d.h"
 #include "HeatTransfer/Core/TimeStepMetric.h"
+#include "HeatTransfer/Core/Triangle.h"
 
 #include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
 
@@ -57,6 +58,7 @@ namespace HeatTransfer::Solver
         Core::MaterialProperties _materialProperties;
         Core::BoundaryConditions _boundaryCondition;
         std::optional<Core::InitialConditions> _initialConditions;
+        std::optional<std::vector<Core::Triangle>> _partGeometry;
         std::vector<std::shared_ptr<Core::ErrorMetric>> _errorMetrics;
         std::vector<std::shared_ptr<Core::ResidualMetric>> _residualMetrics;
         std::vector<std::shared_ptr<Core::TimeStepMetric>> _timeStepMetrics;
@@ -75,7 +77,10 @@ namespace HeatTransfer::Solver
         ISolver(const Core::SimulationParameters& parameters,
                 const Core::MaterialProperties& materialProperties,
                 const Core::BoundaryConditions& boundaryCondition,
-                const std::optional<Core::InitialConditions>& initialConditions);
+                const std::optional<Core::InitialConditions>& initialConditions,
+                const std::optional<std::vector<Core::Triangle>>& partGeometry);
+
+        Core::Tensor3d BuildSolidMask() const;
 
         void StoreSnapshot();
 
