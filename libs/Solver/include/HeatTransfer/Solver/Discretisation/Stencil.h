@@ -33,14 +33,32 @@ namespace HeatTransfer::Solver
                                  Eigen::Index k);
 
         static double
-        SumNeighbours(const Core::Tensor3d& matrix, Eigen::Index i, Eigen::Index j, Eigen::Index k);
+        SumNeighbours(const Core::Tensor3d& matrix,
+                      const SystemMatrix::NeighbourCoefficients& neighbourCoefficients,
+                      Eigen::Index i,
+                      Eigen::Index j,
+                      Eigen::Index k);
 
-        static double SumNeighbourCoefficients(const Core::Tensor3d& matrix,
-                                               Eigen::Index i,
-                                               Eigen::Index j,
-                                               Eigen::Index k);
+        static double
+        SumNeighbourCoefficients(const SystemMatrix::NeighbourCoefficients& neighbourCoefficients,
+                                 Eigen::Index i,
+                                 Eigen::Index j,
+                                 Eigen::Index k);
 
-        static double Weight(Eigen::Index index, Eigen::Index size);
+        static double NeighbourCoefficientI(const Core::Tensor3d& solidMask,
+                                            Eigen::Index i,
+                                            Eigen::Index j,
+                                            Eigen::Index k);
+
+        static double NeighbourCoefficientJ(const Core::Tensor3d& solidMask,
+                                            Eigen::Index i,
+                                            Eigen::Index j,
+                                            Eigen::Index k);
+
+        static double NeighbourCoefficientK(const Core::Tensor3d& solidMask,
+                                            Eigen::Index i,
+                                            Eigen::Index j,
+                                            Eigen::Index k);
 
         static bool IsOnFace(Core::Face face,
                              const Core::Tensor3d::Dimensions& dimensions,
@@ -48,18 +66,19 @@ namespace HeatTransfer::Solver
                              Eigen::Index j,
                              Eigen::Index k);
 
-        static double FaceArea(Core::Face face,
-                               const Core::Tensor3d::Dimensions& dimensions,
-                               Eigen::Index i,
-                               Eigen::Index j,
-                               Eigen::Index k);
+        static double
+        FaceArea(const Core::Tensor3d& solidMask, Eigen::Index i, Eigen::Index j, Eigen::Index k);
 
-        static double ControlVolume(const Core::Tensor3d::Dimensions& dimensions,
+        static double ControlVolume(const Core::Tensor3d& solidMask,
                                     Eigen::Index i,
                                     Eigen::Index j,
                                     Eigen::Index k);
 
         static void ZeroFixedCells(Core::Tensor3d& matrix,
                                    const Core::Tensor3d& fixedTemperatureMask);
+
+    private:
+        static double
+        GetCell(const Core::Tensor3d& solidMask, Eigen::Index i, Eigen::Index j, Eigen::Index k);
     };
 }
