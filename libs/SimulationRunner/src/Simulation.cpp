@@ -60,6 +60,7 @@ namespace HeatTransfer::SimulationRunner
         const auto& residualMetrics = _solver->GetResidualMetrics();
 
         auto solidMask = _solver->GetSolidMask();
+        auto pointMask = _solver->GetPointMask();
 
         int snapshotStride = _solver->GetSnapshotStride();
         bool isConverged = _solver->IsConverged();
@@ -71,6 +72,7 @@ namespace HeatTransfer::SimulationRunner
                                                   residualSnapshots,
                                                   residualMetrics,
                                                   solidMask,
+                                                  pointMask,
                                                   snapshotStride,
                                                   isConverged);
     }

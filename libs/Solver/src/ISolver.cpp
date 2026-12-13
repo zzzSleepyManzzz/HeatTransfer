@@ -45,6 +45,7 @@ namespace HeatTransfer::Solver
         _residualTensor->setZero();
 
         _solidMask = std::make_shared<Core::Tensor3d>(BuildSolidMask());
+        _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
         const auto geometry = std::make_shared<Geometry>(
             _parameters, _materialProperties, _boundaryCondition, *_solidMask);
@@ -87,6 +88,7 @@ namespace HeatTransfer::Solver
         _residualTensor->setZero();
 
         _solidMask = std::make_shared<Core::Tensor3d>(BuildSolidMask());
+        _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
         const auto geometry = std::make_shared<Geometry>(
             _parameters, _materialProperties, _boundaryCondition, *_solidMask);
@@ -235,6 +237,11 @@ namespace HeatTransfer::Solver
     std::shared_ptr<Core::Tensor3d> ISolver::GetSolidMask()
     {
         return _solidMask;
+    }
+
+    std::shared_ptr<Core::Tensor3d> ISolver::GetPointMask()
+    {
+        return _pointMask;
     }
 
     const std::vector<std::shared_ptr<Core::Tensor3d>>& ISolver::GetTemperatureSnapshots()

@@ -12,7 +12,7 @@ namespace HeatTransfer::Visualisation
         : _durationInSeconds(durationInSeconds)
     {
         const auto& temperature = *output->TemperatureTensor;
-        const auto pointMask = PartMask::BuildPointMask(*output->SolidMask);
+        const auto& pointMask = *output->PointMask;
 
         _minTemperature = PartMask::Min(temperature, pointMask);
         _maxTemperature = PartMask::Max(temperature, pointMask);

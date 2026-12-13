@@ -18,7 +18,7 @@ namespace HeatTransfer::Visualisation
         , _residual(output->ResidualTensor)
         , _temperatureSnapshots(output->TemperatureSnapshots)
         , _residualSnapshots(output->ResidualSnapshots)
-        , _pointMask(std::make_shared<Core::Tensor3d>(PartMask::BuildPointMask(*output->SolidMask)))
+        , _pointMask(output->PointMask)
         , _hasEmptyCells(Core::Tensor3dMapper::AsVector(*output->SolidMask).minCoeff() == 0.0)
         , _snapshotStride(output->SnapshotStride)
         , _snapshotPointMask(std::make_shared<Core::Tensor3d>(
