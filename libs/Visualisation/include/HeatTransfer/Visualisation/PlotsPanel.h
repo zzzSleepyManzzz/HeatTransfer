@@ -49,6 +49,7 @@ namespace HeatTransfer::Visualisation
         static constexpr int SLICE_PLOT_POINTS = 10000;
 
         std::shared_ptr<RenderFrameData> _shownRenderFrameData;
+        std::shared_ptr<const SimulationRunner::SimulationConfig> _shownSimulationConfig;
 
         std::shared_ptr<VolumeViewState> _volumeViewState;
         std::shared_ptr<VolumeMeshCache> _temperatureVolumeMeshCache;
