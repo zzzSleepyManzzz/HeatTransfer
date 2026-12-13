@@ -43,13 +43,23 @@ namespace HeatTransfer::Visualisation
 
         _shownRenderFrameData = data;
 
+        _temperatureSurfacePlotState->FitToSlice = true;
+        _residualSurfacePlotState->FitToSlice = true;
+
+        _errorConvergencePlotsState->ResetZoom = true;
+        _residualConvergencePlotsState->ResetZoom = true;
+
+        const auto config = _model->GetSimulationConfig();
+
+        if (_shownSimulationConfig == config)
+            return;
+
+        _shownSimulationConfig = config;
+
         _volumeViewState->ResetZoom = true;
 
         _temperatureSurfacePlotState->ResetZoom = true;
         _residualSurfacePlotState->ResetZoom = true;
-
-        _errorConvergencePlotsState->ResetZoom = true;
-        _residualConvergencePlotsState->ResetZoom = true;
     }
 
     void PlotsPanel::ShowPlotsWindow()
