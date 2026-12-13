@@ -26,7 +26,7 @@ namespace HeatTransfer::Visualisation
 
     private:
         static constexpr int FACE_POINTS = 2500;
-        static constexpr int PLANE_POINTS = 10000;
+        static constexpr int PLANE_POINTS = 12000;
 
         std::array<VolumeMesh, 6> _faceMeshes; // Ordered as Core::Faces::ALL
         VolumeMesh _partMesh;

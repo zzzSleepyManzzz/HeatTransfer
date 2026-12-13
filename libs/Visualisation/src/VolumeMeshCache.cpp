@@ -43,14 +43,35 @@ namespace HeatTransfer::Visualisation
         auto slice = [&](SliceAxis axis, int index, int targetNumPoints)
         { return Slicer::Slice(fieldValues, data->GetPointMask(), axis, index, targetNumPoints); };
 
+        const int xSize = Slicer::AxisSize(fieldValues, SliceAxis::X);
+        const int ySize = Slicer::AxisSize(fieldValues, SliceAxis::Y);
+        const int zSize = Slicer::AxisSize(fieldValues, SliceAxis::Z);
+
+        const std::array<int, 3> numPlanePoints = {ySize * zSize, xSize * zSize, xSize * ySize};
+
+        int numShownPoints = 0;
+
+        for (int axis = 0; axis < 3; axis++)
+        {
+            if (state.ShowPlane[axis])
+            {
+                numShownPoints += numPlanePoints[axis];
+            }
+        }
+
         _sliceMesh.Clear();
 
         for (int axis = 0; axis < 3; axis++)
         {
             if (state.ShowPlane[axis] && !state.ShowOuterFaces)
             {
-                _sliceMesh.AddSlice(
-                    slice((SliceAxis)axis, planeIndex[axis], PLANE_POINTS), tMin, tMax, colormap);
+                const int targetNumPoints =
+                    (int)((double)PLANE_POINTS * numPlanePoints[axis] / numShownPoints);
+
+                _sliceMesh.AddSlice(slice((SliceAxis)axis, planeIndex[axis], targetNumPoints),
+                                    tMin,
+                                    tMax,
+                                    colormap);
             }
         }
 
