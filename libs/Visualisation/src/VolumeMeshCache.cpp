@@ -17,14 +17,15 @@ namespace HeatTransfer::Visualisation
         // With a part, its triangles are coloured instead of the outer faces
         // Only rebuilds on a new result or a change to the time step, colour map, planes or faces
 
-        const auto& T = data->GetField(field);
+        const auto& fieldValues = data->GetField(field);
         const int colormap =
             field == PlotField::RESIDUAL ? state.ResidualColorMap : state.TemperatureColorMap;
 
         std::array<int, 3> planeIndex;
 
         for (int axis = 0; axis < 3; axis++)
-            planeIndex[axis] = Slicer::ClampIndex(T, (SliceAxis)axis, state.PlaneIndex[axis]);
+            planeIndex[axis] =
+                Slicer::ClampIndex(fieldValues, (SliceAxis)axis, state.PlaneIndex[axis]);
 
         const bool upToDate = _source == data && _timeStep == data->GetTimeStep() &&
                               _field == field && _showPlane == state.ShowPlane &&
@@ -40,7 +41,7 @@ namespace HeatTransfer::Visualisation
         const double tMax = data->GetFieldMax(field);
 
         auto slice = [&](SliceAxis axis, int index)
-        { return Slicer::Slice(T, data->GetPointMask(), axis, index, PLANE_POINTS); };
+        { return Slicer::Slice(fieldValues, data->GetPointMask(), axis, index, PLANE_POINTS); };
 
         _sliceMesh.Clear();
 
@@ -60,7 +61,7 @@ namespace HeatTransfer::Visualisation
         {
             _partMesh.AddPart(partGeometry.value(),
                               config->Parameters.GridSpacing,
-                              T,
+                              fieldValues,
                               data->GetPointMask(),
                               tMin,
                               tMax,
@@ -70,11 +71,11 @@ namespace HeatTransfer::Visualisation
         // The outer faces, ordered as Core::Faces::ALL (left, right, top, bottom, front, back)
         const std::array<std::pair<SliceAxis, int>, 6> faces = {
             std::pair{SliceAxis::X, 0},
-            std::pair{SliceAxis::X, Slicer::AxisSize(T, SliceAxis::X) - 1},
-            std::pair{SliceAxis::Z, Slicer::AxisSize(T, SliceAxis::Z) - 1},
+            std::pair{SliceAxis::X, Slicer::AxisSize(fieldValues, SliceAxis::X) - 1},
+            std::pair{SliceAxis::Z, Slicer::AxisSize(fieldValues, SliceAxis::Z) - 1},
             std::pair{SliceAxis::Z, 0},
             std::pair{SliceAxis::Y, 0},
-            std::pair{SliceAxis::Y, Slicer::AxisSize(T, SliceAxis::Y) - 1}};
+            std::pair{SliceAxis::Y, Slicer::AxisSize(fieldValues, SliceAxis::Y) - 1}};
 
         for (std::size_t i = 0; i < faces.size(); i++)
         {

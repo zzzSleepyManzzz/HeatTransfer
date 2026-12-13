@@ -52,25 +52,25 @@ namespace HeatTransfer::Visualisation
         const auto stride = std::max<Eigen::Index>(
             1, (Eigen::Index)std::ceil(std::sqrt(total / std::max(1, targetNumPoints))));
 
-        const auto us = SampleIndices(uSize, stride);
-        const auto vs = SampleIndices(vSize, stride);
+        const auto uIndices = SampleIndices(uSize, stride);
+        const auto vIndices = SampleIndices(vSize, stride);
 
-        slice.UCount = (int)us.size();
-        slice.VCount = (int)vs.size();
+        slice.UCount = (int)uIndices.size();
+        slice.VCount = (int)vIndices.size();
 
-        const auto N = us.size() * vs.size();
+        const auto sampleCount = uIndices.size() * vIndices.size();
 
-        slice.U.reserve(N);
-        slice.V.reserve(N);
-        slice.Values.reserve(N);
-        slice.IsInPart.reserve(N);
-        slice.Xs.reserve(N);
-        slice.Ys.reserve(N);
-        slice.Zs.reserve(N);
+        slice.U.reserve(sampleCount);
+        slice.V.reserve(sampleCount);
+        slice.Values.reserve(sampleCount);
+        slice.IsInPart.reserve(sampleCount);
+        slice.Xs.reserve(sampleCount);
+        slice.Ys.reserve(sampleCount);
+        slice.Zs.reserve(sampleCount);
 
-        for (const auto v : vs)
+        for (const auto v : vIndices)
         {
-            for (const auto u : us)
+            for (const auto u : uIndices)
             {
                 // Map the in-plane (u, v) back to (row, column, layer)
                 Eigen::Index i = 0;
@@ -124,9 +124,9 @@ namespace HeatTransfer::Visualisation
 
         const auto& rangeValues = partValues.empty() ? slice.Values : partValues;
 
-        const auto [minIt, maxIt] = std::minmax_element(rangeValues.begin(), rangeValues.end());
-        slice.ValueMin = *minIt;
-        slice.ValueMax = *maxIt;
+        const auto [min, max] = std::minmax_element(rangeValues.begin(), rangeValues.end());
+        slice.ValueMin = *min;
+        slice.ValueMax = *max;
 
         return slice;
     }

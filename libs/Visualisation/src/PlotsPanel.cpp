@@ -120,7 +120,7 @@ namespace HeatTransfer::Visualisation
 
         const bool isResidual = field == PlotField::RESIDUAL;
         auto& meshCache = isResidual ? *_residualVolumeMeshCache : *_temperatureVolumeMeshCache;
-        const auto& T = data->GetField(field);
+        const auto& fieldValues = data->GetField(field);
         const char* valueLabel = isResidual ? "Residual" : "Temperature [K]";
         int& colorMap = isResidual ? state.ResidualColorMap : state.TemperatureColorMap;
 
@@ -158,11 +158,12 @@ namespace HeatTransfer::Visualisation
             ImGui::Checkbox(PLANE_LABELS[axis], &state.ShowPlane[axis]);
             ImGui::SameLine();
 
-            int index = Slicer::ClampIndex(T, (SliceAxis)axis, state.PlaneIndex[axis]);
+            int index = Slicer::ClampIndex(fieldValues, (SliceAxis)axis, state.PlaneIndex[axis]);
 
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
 
-            if (ImGui::SliderInt("Index", &index, 0, Slicer::AxisSize(T, (SliceAxis)axis) - 1))
+            if (ImGui::SliderInt(
+                    "Index", &index, 0, Slicer::AxisSize(fieldValues, (SliceAxis)axis) - 1))
             {
                 state.PlaneIndex[axis] = index;
             }
@@ -176,9 +177,9 @@ namespace HeatTransfer::Visualisation
 
         // Create mesh plot
 
-        const double xMax = std::max(1.0, (double)Slicer::AxisSize(T, SliceAxis::X) - 1);
-        const double yMax = std::max(1.0, (double)Slicer::AxisSize(T, SliceAxis::Y) - 1);
-        const double zMax = std::max(1.0, (double)Slicer::AxisSize(T, SliceAxis::Z) - 1);
+        const double xMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::X) - 1);
+        const double yMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Y) - 1);
+        const double zMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Z) - 1);
         const double longest = std::max({xMax, yMax, zMax});
 
         ImPlot3D::PushColormap(colorMap);
@@ -325,10 +326,10 @@ namespace HeatTransfer::Visualisation
         std::vector<double> positions;
         std::vector<std::string> labels;
 
-        for (double mm = 0.0; mm <= lengthMm + 1e-9 * lengthMm; mm += step)
+        for (double tickMm = 0.0; tickMm <= lengthMm + 1e-9 * lengthMm; tickMm += step)
         {
-            positions.push_back(mm / (gridSpacing * 1000.0));
-            labels.push_back(std::format("{:g}", mm));
+            positions.push_back(tickMm / (gridSpacing * 1000.0));
+            labels.push_back(std::format("{:g}", tickMm));
         }
 
         std::vector<const char*> labelPointers;
@@ -350,11 +351,11 @@ namespace HeatTransfer::Visualisation
         auto plotData = _model->GetRenderFrameData();
 
         const bool isResidual = state.Field == PlotField::RESIDUAL;
-        const auto& T = plotData->GetField(state.Field);
+        const auto& fieldValues = plotData->GetField(state.Field);
         const char* valueLabel = isResidual ? "Residual" : "Temperature [K]";
         const char* plotId = isResidual ? "## Residual" : "## Temperature";
 
-        const auto slice = CreateSliceSelector(T, plotData->GetPointMask());
+        const auto slice = CreateSliceSelector(fieldValues, plotData->GetPointMask());
 
         ImPlot3DSurfaceFlags surfacePlotFlags = ImPlot3DSurfaceFlags_None;
 

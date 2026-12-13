@@ -53,9 +53,9 @@ namespace HeatTransfer::Visualisation
 
         for (const auto value : slice.Values)
         {
-            const auto t = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
+            const auto normalisedValue = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
             vertexColours.push_back(
-                ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(t, colormap)));
+                ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(normalisedValue, colormap)));
         }
 
         // Two triangles per grid cell
@@ -110,13 +110,14 @@ namespace HeatTransfer::Visualisation
         auto addCorner = [&](const Eigen::Vector3d& point)
         {
             const double value = SampleField(field, pointMask, point);
-            const auto t = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
+            const auto normalisedValue = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
 
             _indices.push_back((unsigned int)_xs.size());
             _xs.push_back(point.x());
             _ys.push_back(point.y());
             _zs.push_back(point.z());
-            _colours.push_back(ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(t, colormap)));
+            _colours.push_back(
+                ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(normalisedValue, colormap)));
         };
 
         for (const auto& triangle : partGeometry)
@@ -134,22 +135,22 @@ namespace HeatTransfer::Visualisation
             const Eigen::Vector3d stepAB = (b - a) / segments;
             const Eigen::Vector3d stepAC = (c - a) / segments;
 
-            auto point = [&](int i, int j) -> Eigen::Vector3d
-            { return a + (double)i * stepAB + (double)j * stepAC; };
+            auto point = [&](int alongAB, int alongAC) -> Eigen::Vector3d
+            { return a + (double)alongAB * stepAB + (double)alongAC * stepAC; };
 
-            for (int i = 0; i < segments; i++)
+            for (int alongAB = 0; alongAB < segments; alongAB++)
             {
-                for (int j = 0; j < segments - i; j++)
+                for (int alongAC = 0; alongAC < segments - alongAB; alongAC++)
                 {
-                    addCorner(point(i, j));
-                    addCorner(point(i + 1, j));
-                    addCorner(point(i, j + 1));
+                    addCorner(point(alongAB, alongAC));
+                    addCorner(point(alongAB + 1, alongAC));
+                    addCorner(point(alongAB, alongAC + 1));
 
-                    if (j < segments - i - 1)
+                    if (alongAC < segments - alongAB - 1)
                     {
-                        addCorner(point(i + 1, j));
-                        addCorner(point(i + 1, j + 1));
-                        addCorner(point(i, j + 1));
+                        addCorner(point(alongAB + 1, alongAC));
+                        addCorner(point(alongAB + 1, alongAC + 1));
+                        addCorner(point(alongAB, alongAC + 1));
                     }
                 }
             }
@@ -268,11 +269,11 @@ namespace HeatTransfer::Visualisation
             frontFaces._colours.push_back(ImGui::ColorConvertFloat4ToU32(colour));
         };
 
-        for (std::size_t n = 0; n < _indices.size(); n += 3)
+        for (std::size_t firstCorner = 0; firstCorner < _indices.size(); firstCorner += 3)
         {
-            const auto a = position(n);
-            const auto b = position(n + 1);
-            const auto c = position(n + 2);
+            const auto a = position(firstCorner);
+            const auto b = position(firstCorner + 1);
+            const auto c = position(firstCorner + 2);
 
             const auto normal = rotation * (b - a).Cross(c - a);
 
@@ -283,9 +284,9 @@ namespace HeatTransfer::Visualisation
 
             const auto shade = (float)(0.5 + 0.5 * normal.Normalized().z);
 
-            addCorner(n, shade);
-            addCorner(n + 1, shade);
-            addCorner(n + 2, shade);
+            addCorner(firstCorner, shade);
+            addCorner(firstCorner + 1, shade);
+            addCorner(firstCorner + 2, shade);
         }
 
         return frontFaces;
