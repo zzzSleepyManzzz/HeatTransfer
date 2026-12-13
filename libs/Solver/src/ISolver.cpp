@@ -1,6 +1,7 @@
 #include "HeatTransfer/Solver/ISolver.h"
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 
 #include <tracy/Tracy.hpp>
@@ -120,14 +121,25 @@ namespace HeatTransfer::Solver
             IterateTemperature(stopToken);
 
             const auto T = Core::Tensor3dMapper::AsVector(*_temperatureTensor);
+            const auto M = Core::Tensor3dMapper::AsVector(*_pointMask);
+
+            const double temperatureMax =
+                (M.array() > 0.0)
+                    .select(T.array(), -std::numeric_limits<double>::infinity())
+                    .maxCoeff();
+            const double temperatureMean = (T.array() * M.array()).sum() / M.sum();
+            const double temperatureMin =
+                (M.array() > 0.0)
+                    .select(T.array(), std::numeric_limits<double>::infinity())
+                    .minCoeff();
 
             auto timeStepMetric =
                 std::make_shared<Core::TimeStepMetric>(timeStep,
                                                        timeStep * _parameters.TimeStep,
                                                        GetCurrentIteration(),
-                                                       T.maxCoeff(),
-                                                       T.mean(),
-                                                       T.minCoeff());
+                                                       temperatureMax,
+                                                       temperatureMean,
+                                                       temperatureMin);
 
             _timeStepMetrics.push_back(timeStepMetric);
 
