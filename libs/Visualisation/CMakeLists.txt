@@ -12,7 +12,6 @@ add_library(Visualisation
     src/RendererModel.cpp
     src/RenderFrameData.cpp
     src/StatisticsData.cpp
-    src/PartMask.cpp
     src/SliceData.cpp
     src/Slicer.cpp
     src/VolumeMesh.cpp

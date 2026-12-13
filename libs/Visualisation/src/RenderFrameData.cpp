@@ -7,8 +7,7 @@
 
 #include "HeatTransfer/Core/Tensor3dMapper.h"
 #include "HeatTransfer/Core/Tensor3dSampler.h"
-
-#include "HeatTransfer/Visualisation/PartMask.h"
+#include "HeatTransfer/Core/Tensor3dStatistics.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -36,24 +35,26 @@ namespace HeatTransfer::Visualisation
 
     void RenderFrameData::ComputeFieldRanges()
     {
-        _temperature_min = PartMask::Min(*_temperature, *_pointMask);
-        _temperature_max = PartMask::Max(*_temperature, *_pointMask);
+        _temperature_min = Core::Tensor3dStatistics::Min(*_temperature, *_pointMask);
+        _temperature_max = Core::Tensor3dStatistics::Max(*_temperature, *_pointMask);
 
-        _residual_min = PartMask::Min(*_residual, *_pointMask);
-        _residual_max = PartMask::Max(*_residual, *_pointMask);
+        _residual_min = Core::Tensor3dStatistics::Min(*_residual, *_pointMask);
+        _residual_max = Core::Tensor3dStatistics::Max(*_residual, *_pointMask);
 
         for (std::size_t i = 0; i < _temperatureSnapshots.size(); i++)
         {
             const auto& temperature = *_temperatureSnapshots[i];
             const auto& residual = *_residualSnapshots[i];
 
-            _temperature_min =
-                std::min(_temperature_min, PartMask::Min(temperature, *_snapshotPointMask));
-            _temperature_max =
-                std::max(_temperature_max, PartMask::Max(temperature, *_snapshotPointMask));
+            _temperature_min = std::min(
+                _temperature_min, Core::Tensor3dStatistics::Min(temperature, *_snapshotPointMask));
+            _temperature_max = std::max(
+                _temperature_max, Core::Tensor3dStatistics::Max(temperature, *_snapshotPointMask));
 
-            _residual_min = std::min(_residual_min, PartMask::Min(residual, *_snapshotPointMask));
-            _residual_max = std::max(_residual_max, PartMask::Max(residual, *_snapshotPointMask));
+            _residual_min = std::min(_residual_min,
+                                     Core::Tensor3dStatistics::Min(residual, *_snapshotPointMask));
+            _residual_max = std::max(_residual_max,
+                                     Core::Tensor3dStatistics::Max(residual, *_snapshotPointMask));
         }
     }
 

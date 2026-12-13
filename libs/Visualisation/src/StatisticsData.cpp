@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "HeatTransfer/Visualisation/PartMask.h"
+#include "HeatTransfer/Core/Tensor3dStatistics.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -14,9 +14,9 @@ namespace HeatTransfer::Visualisation
         const auto& temperature = *output->TemperatureTensor;
         const auto& pointMask = *output->PointMask;
 
-        _minTemperature = PartMask::Min(temperature, pointMask);
-        _maxTemperature = PartMask::Max(temperature, pointMask);
-        _meanTemperature = PartMask::Mean(temperature, pointMask);
+        _minTemperature = Core::Tensor3dStatistics::Min(temperature, pointMask);
+        _maxTemperature = Core::Tensor3dStatistics::Max(temperature, pointMask);
+        _meanTemperature = Core::Tensor3dStatistics::Mean(temperature, pointMask);
 
         const auto& errorMetrics = output->ErrorMetrics;
         const auto& residualMetrics = output->ResidualMetrics;
