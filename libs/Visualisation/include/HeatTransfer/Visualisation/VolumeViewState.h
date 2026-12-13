@@ -7,7 +7,7 @@ namespace HeatTransfer::Visualisation
     struct VolumeViewState
     {
         bool ResetZoom = false;
-        float ViewScale = 1.1f;
+        float ViewScale = 1.0f;
 
         int TemperatureColorMap = 6; // Hot by default
         int ResidualColorMap = 6;

@@ -279,6 +279,8 @@ namespace HeatTransfer::Solver
         Core::Tensor3d oldTemperature(_temperatureTensor->dimensions());
         Eigen::ArrayXd errorArray(_temperatureTensor->size());
 
+        const double numPartPoints = Core::Tensor3dMapper::AsVector(*_pointMask).sum();
+
         while (!stopToken.stop_requested() && iterations < maxIterations &&
                residualTracker[indexR] > residualTolerance && errorTracker[indexE] > errorTolerance)
         {
@@ -291,13 +293,13 @@ namespace HeatTransfer::Solver
             errorArray = Core::Tensor3dMapper::AsVector(*_temperatureTensor).array() -
                          Core::Tensor3dMapper::AsVector(oldTemperature).array();
             const double errorMax = errorArray.abs().maxCoeff();
-            const double errorMean = errorArray.abs().mean();
-            const double errorRMS = std::sqrt(errorArray.square().mean());
+            const double errorMean = errorArray.abs().sum() / numPartPoints;
+            const double errorRMS = std::sqrt(errorArray.square().sum() / numPartPoints);
 
             const auto residualArray = Core::Tensor3dMapper::AsVector(*_residualTensor).array();
             const double residualMax = residualArray.abs().maxCoeff();
-            const double residualMean = residualArray.abs().mean();
-            const double residualRMS = std::sqrt(residualArray.square().mean());
+            const double residualMean = residualArray.abs().sum() / numPartPoints;
+            const double residualRMS = std::sqrt(residualArray.square().sum() / numPartPoints);
 
             residualTracker = {residualMax, residualMean, residualRMS};
             errorTracker = {errorMax, errorMean, errorRMS};
