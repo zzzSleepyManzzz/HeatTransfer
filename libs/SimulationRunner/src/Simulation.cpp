@@ -59,6 +59,8 @@ namespace HeatTransfer::SimulationRunner
         const auto& residualSnapshots = _solver->GetResidualSnapshots();
         const auto& residualMetrics = _solver->GetResidualMetrics();
 
+        auto solidMask = _solver->GetSolidMask();
+
         int snapshotStride = _solver->GetSnapshotStride();
         bool isConverged = _solver->IsConverged();
 
@@ -68,6 +70,7 @@ namespace HeatTransfer::SimulationRunner
                                                   residualTensor,
                                                   residualSnapshots,
                                                   residualMetrics,
+                                                  solidMask,
                                                   snapshotStride,
                                                   isConverged);
     }

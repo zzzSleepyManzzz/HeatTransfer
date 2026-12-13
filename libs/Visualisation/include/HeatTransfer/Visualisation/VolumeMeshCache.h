@@ -3,6 +3,8 @@
 #include <array>
 #include <memory>
 
+#include "HeatTransfer/SimulationRunner/SimulationConfig.h"
+
 #include "HeatTransfer/Visualisation/PlotField.h"
 #include "HeatTransfer/Visualisation/RenderFrameData.h"
 #include "HeatTransfer/Visualisation/VolumeMesh.h"
@@ -14,16 +16,19 @@ namespace HeatTransfer::Visualisation
     {
     public:
         void Update(std::shared_ptr<RenderFrameData> data,
+                    std::shared_ptr<const SimulationRunner::SimulationConfig> config,
                     PlotField field,
                     const VolumeViewState& state);
 
         std::array<VolumeMesh, 6>& GetFaceMeshes();
+        VolumeMesh& GetPartMesh();
         VolumeMesh& GetSliceMesh();
 
     private:
         static constexpr int PLANE_POINTS = 2500;
 
         std::array<VolumeMesh, 6> _faceMeshes; // Ordered as Core::Faces::ALL
+        VolumeMesh _partMesh;
         VolumeMesh _sliceMesh;
 
         // What the meshes were last built from

@@ -115,6 +115,7 @@ namespace HeatTransfer::Visualisation
     void PlotsPanel::CreateVolumeView(PlotField field)
     {
         auto data = _model->GetRenderFrameData();
+        auto config = _model->GetSimulationConfig();
         auto& state = *_volumeViewState;
 
         const bool isResidual = field == PlotField::RESIDUAL;
@@ -171,7 +172,7 @@ namespace HeatTransfer::Visualisation
 
         ImGui::EndDisabled();
 
-        meshCache.Update(data, field, state); // Only updates when needed
+        meshCache.Update(data, config, field, state); // Only updates when needed
 
         // Create mesh plot
 
@@ -254,6 +255,9 @@ namespace HeatTransfer::Visualisation
                 if (facesCamera)
                     plotMesh(FACE_LABELS[i], faceMeshes[i]);
             }
+
+            auto partMesh = meshCache.GetPartMesh().BuildFrontFaces(rotation);
+            plotMesh("##Part", partMesh);
 
             plotMesh("##Slices", meshCache.GetSliceMesh()); // Empty when outer faces are shown
 
@@ -350,7 +354,7 @@ namespace HeatTransfer::Visualisation
         const char* valueLabel = isResidual ? "Residual" : "Temperature [K]";
         const char* plotId = isResidual ? "## Residual" : "## Temperature";
 
-        const auto slice = CreateSliceSelector(T);
+        const auto slice = CreateSliceSelector(T, plotData->GetPointMask());
 
         ImPlot3DSurfaceFlags surfacePlotFlags = ImPlot3DSurfaceFlags_None;
 
@@ -435,15 +439,34 @@ namespace HeatTransfer::Visualisation
             spec.Flags = surfacePlotFlags;
             spec.LineColor = ImPlot3D::GetColormapColor(1);
 
-            ImPlot3D::PlotSurface("## Surface Plot",
-                                  slice.U.data(),
-                                  slice.V.data(),
-                                  slice.Values.data(),
-                                  slice.UCount,
-                                  slice.VCount,
-                                  0.0,
-                                  0.0,
-                                  spec);
+            if (plotData->HasEmptyCells())
+            {
+                VolumeMesh mesh;
+                mesh.AddSurface(slice, slice.ValueMin, slice.ValueMax, state.SelectedColorMap);
+
+                spec.FillColors = mesh.GetColours().data();
+
+                ImPlot3D::PlotMesh("## Surface Plot",
+                                   mesh.GetXs().data(),
+                                   mesh.GetYs().data(),
+                                   mesh.GetZs().data(),
+                                   mesh.GetIndices().data(),
+                                   (int)mesh.GetXs().size(),
+                                   (int)mesh.GetIndices().size(),
+                                   spec);
+            }
+            else
+            {
+                ImPlot3D::PlotSurface("## Surface Plot",
+                                      slice.U.data(),
+                                      slice.V.data(),
+                                      slice.Values.data(),
+                                      slice.UCount,
+                                      slice.VCount,
+                                      0.0,
+                                      0.0,
+                                      spec);
+            }
 
             ImPlot3D::EndPlot();
         }
@@ -458,7 +481,8 @@ namespace HeatTransfer::Visualisation
         ImPlot::PopColormap();
     }
 
-    SliceData PlotsPanel::CreateSliceSelector(const Core::Tensor3d& field)
+    SliceData PlotsPanel::CreateSliceSelector(const Core::Tensor3d& field,
+                                              const Core::Tensor3d& pointMask)
     {
         auto& state = *_sliceState;
 
@@ -487,7 +511,7 @@ namespace HeatTransfer::Visualisation
             fitToSlice();
         }
 
-        return Slicer::Slice(field, axis, index, SLICE_PLOT_POINTS);
+        return Slicer::Slice(field, pointMask, axis, index, SLICE_PLOT_POINTS);
     }
 
     void PlotsPanel::CreateConvergencePlots(ConvergencePlotsState& state)

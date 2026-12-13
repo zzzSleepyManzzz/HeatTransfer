@@ -1,6 +1,9 @@
 #include "HeatTransfer/Visualisation/VolumeMesh.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <utility>
 
 #include <implot.h>
 
@@ -10,6 +13,23 @@ namespace HeatTransfer::Visualisation
 {
     void
     VolumeMesh::AddSlice(const SliceData& slice, double valueMin, double valueMax, int colormap)
+    {
+        AddGrid(slice, slice.Xs, slice.Ys, slice.Zs, valueMin, valueMax, colormap);
+    }
+
+    void
+    VolumeMesh::AddSurface(const SliceData& slice, double valueMin, double valueMax, int colormap)
+    {
+        AddGrid(slice, slice.U, slice.V, slice.Values, valueMin, valueMax, colormap);
+    }
+
+    void VolumeMesh::AddGrid(const SliceData& slice,
+                             const std::vector<double>& xs,
+                             const std::vector<double>& ys,
+                             const std::vector<double>& zs,
+                             double valueMin,
+                             double valueMax,
+                             int colormap)
     {
         // Triangulates the slice (two triangles per grid cell) and colours each vertex by mapping
         // its value from [valueMin, valueMax] onto the colormap. Degenerate slices are skipped
@@ -21,9 +41,9 @@ namespace HeatTransfer::Visualisation
 
         const auto base = (unsigned int)_xs.size();
 
-        _xs.insert(_xs.end(), slice.Xs.begin(), slice.Xs.end());
-        _ys.insert(_ys.end(), slice.Ys.begin(), slice.Ys.end());
-        _zs.insert(_zs.end(), slice.Zs.begin(), slice.Zs.end());
+        _xs.insert(_xs.end(), xs.begin(), xs.end());
+        _ys.insert(_ys.end(), ys.begin(), ys.end());
+        _zs.insert(_zs.end(), zs.begin(), zs.end());
 
         // Colour of every vertex in this slice
         const double range = valueMax > valueMin ? valueMax - valueMin : 1.0;
@@ -46,10 +66,18 @@ namespace HeatTransfer::Visualisation
             _colours.push_back(vertexColours[local]);
         };
 
+        auto isInPart = [&](int u, int v) { return slice.IsInPart[v * slice.UCount + u]; };
+
         for (int v = 0; v < slice.VCount - 1; v++)
         {
             for (int u = 0; u < slice.UCount - 1; u++)
             {
+                if (!isInPart(u, v) || !isInPart(u + 1, v) || !isInPart(u + 1, v + 1) ||
+                    !isInPart(u, v + 1))
+                {
+                    continue;
+                }
+
                 addCorner(u, v);
                 addCorner(u + 1, v);
                 addCorner(u + 1, v + 1);
@@ -59,6 +87,208 @@ namespace HeatTransfer::Visualisation
                 addCorner(u, v + 1);
             }
         }
+    }
+
+    void VolumeMesh::AddPart(const std::vector<Core::Triangle>& partGeometry,
+                             double gridSpacing,
+                             const Core::Tensor3d& field,
+                             const Core::Tensor3d& pointMask,
+                             double valueMin,
+                             double valueMax,
+                             int colormap)
+    {
+        ZoneScoped;
+
+        const Eigen::Vector3d gridMax((double)field.dimension(1) - 1,
+                                      (double)field.dimension(0) - 1,
+                                      (double)field.dimension(2) - 1);
+
+        const bool isInsideOut = ComputeSignedVolume(partGeometry) < 0.0;
+        const double maxEdge = ComputeMaxEdge(partGeometry, gridSpacing);
+        const double range = valueMax > valueMin ? valueMax - valueMin : 1.0;
+
+        auto addCorner = [&](const Eigen::Vector3d& point)
+        {
+            const double value = SampleField(field, pointMask, point);
+            const auto t = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
+
+            _indices.push_back((unsigned int)_xs.size());
+            _xs.push_back(point.x());
+            _ys.push_back(point.y());
+            _zs.push_back(point.z());
+            _colours.push_back(ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(t, colormap)));
+        };
+
+        for (const auto& triangle : partGeometry)
+        {
+            const Eigen::Vector3d a = (triangle.Vertices[0] / gridSpacing).cwiseMin(gridMax);
+            Eigen::Vector3d b = (triangle.Vertices[1] / gridSpacing).cwiseMin(gridMax);
+            Eigen::Vector3d c = (triangle.Vertices[2] / gridSpacing).cwiseMin(gridMax);
+
+            if (isInsideOut)
+            {
+                std::swap(b, c);
+            }
+
+            const int segments = CountSegments(a, b, c, maxEdge);
+            const Eigen::Vector3d stepAB = (b - a) / segments;
+            const Eigen::Vector3d stepAC = (c - a) / segments;
+
+            auto point = [&](int i, int j) -> Eigen::Vector3d
+            { return a + (double)i * stepAB + (double)j * stepAC; };
+
+            for (int i = 0; i < segments; i++)
+            {
+                for (int j = 0; j < segments - i; j++)
+                {
+                    addCorner(point(i, j));
+                    addCorner(point(i + 1, j));
+                    addCorner(point(i, j + 1));
+
+                    if (j < segments - i - 1)
+                    {
+                        addCorner(point(i + 1, j));
+                        addCorner(point(i + 1, j + 1));
+                        addCorner(point(i, j + 1));
+                    }
+                }
+            }
+        }
+    }
+
+    double VolumeMesh::ComputeSignedVolume(const std::vector<Core::Triangle>& partGeometry)
+    {
+        double volume = 0.0;
+
+        for (const auto& triangle : partGeometry)
+        {
+            const auto& [a, b, c] = triangle.Vertices;
+            volume += a.dot(b.cross(c)) / 6.0;
+        }
+
+        return volume;
+    }
+
+    double VolumeMesh::ComputeMaxEdge(const std::vector<Core::Triangle>& partGeometry,
+                                      double gridSpacing)
+    {
+        double triangleCount = 0.0;
+
+        for (const auto& triangle : partGeometry)
+        {
+            const int segments = CountSegments(triangle.Vertices[0],
+                                               triangle.Vertices[1],
+                                               triangle.Vertices[2],
+                                               MAX_EDGE * gridSpacing);
+            triangleCount += (double)segments * segments;
+        }
+
+        return MAX_EDGE * std::max(1.0, std::sqrt(triangleCount / TARGET_TRIANGLES));
+    }
+
+    int VolumeMesh::CountSegments(const Eigen::Vector3d& a,
+                                  const Eigen::Vector3d& b,
+                                  const Eigen::Vector3d& c,
+                                  double maxEdge)
+    {
+        const double longestEdge = std::max({(b - a).norm(), (c - b).norm(), (a - c).norm()});
+
+        return std::max(1, (int)std::ceil(longestEdge / maxEdge));
+    }
+
+    double VolumeMesh::SampleField(const Core::Tensor3d& field,
+                                   const Core::Tensor3d& pointMask,
+                                   const Eigen::Vector3d& point)
+    {
+        const auto i = std::clamp((Eigen::Index)point.y(), (Eigen::Index)0, field.dimension(0) - 2);
+        const auto j = std::clamp((Eigen::Index)point.x(), (Eigen::Index)0, field.dimension(1) - 2);
+        const auto k = std::clamp((Eigen::Index)point.z(), (Eigen::Index)0, field.dimension(2) - 2);
+
+        const double rowFraction = point.y() - (double)i;
+        const double columnFraction = point.x() - (double)j;
+        const double layerFraction = point.z() - (double)k;
+
+        const std::array<double, 2> rowWeights = {1.0 - rowFraction, rowFraction};
+        const std::array<double, 2> columnWeights = {1.0 - columnFraction, columnFraction};
+        const std::array<double, 2> layerWeights = {1.0 - layerFraction, layerFraction};
+
+        double partSum = 0.0;
+        double partWeight = 0.0;
+
+        for (int rowOffset = 0; rowOffset <= 1; rowOffset++)
+        {
+            for (int columnOffset = 0; columnOffset <= 1; columnOffset++)
+            {
+                for (int layerOffset = 0; layerOffset <= 1; layerOffset++)
+                {
+                    const Eigen::Index row = i + rowOffset;
+                    const Eigen::Index column = j + columnOffset;
+                    const Eigen::Index layer = k + layerOffset;
+
+                    const double weight = rowWeights[rowOffset] * columnWeights[columnOffset] *
+                                          layerWeights[layerOffset] * pointMask(row, column, layer);
+
+                    partSum += weight * field(row, column, layer);
+                    partWeight += weight;
+                }
+            }
+        }
+
+        if (partWeight == 0.0)
+            return field(i, j, k);
+
+        return partSum / partWeight;
+    }
+
+    VolumeMesh VolumeMesh::BuildFrontFaces(const ImPlot3DQuat& rotation) const
+    {
+        ZoneScoped;
+
+        VolumeMesh frontFaces;
+
+        auto position = [&](std::size_t corner)
+        {
+            const auto vertex = _indices[corner];
+            return ImPlot3DPoint(_xs[vertex], _ys[vertex], _zs[vertex]);
+        };
+
+        auto addCorner = [&](std::size_t corner, float shade)
+        {
+            const auto point = position(corner);
+            auto colour = ImGui::ColorConvertU32ToFloat4(_colours[corner]);
+
+            colour.x *= shade;
+            colour.y *= shade;
+            colour.z *= shade;
+
+            frontFaces._indices.push_back((unsigned int)frontFaces._xs.size());
+            frontFaces._xs.push_back(point.x);
+            frontFaces._ys.push_back(point.y);
+            frontFaces._zs.push_back(point.z);
+            frontFaces._colours.push_back(ImGui::ColorConvertFloat4ToU32(colour));
+        };
+
+        for (std::size_t n = 0; n < _indices.size(); n += 3)
+        {
+            const auto a = position(n);
+            const auto b = position(n + 1);
+            const auto c = position(n + 2);
+
+            const auto normal = rotation * (b - a).Cross(c - a);
+
+            if (normal.z <= 0.0)
+            {
+                continue;
+            }
+
+            const auto shade = (float)(0.5 + 0.5 * normal.Normalized().z);
+
+            addCorner(n, shade);
+            addCorner(n + 1, shade);
+            addCorner(n + 2, shade);
+        }
+
+        return frontFaces;
     }
 
     void VolumeMesh::Clear()

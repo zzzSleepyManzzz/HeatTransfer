@@ -9,10 +9,12 @@
 namespace HeatTransfer::Visualisation
 {
     void VolumeMeshCache::Update(std::shared_ptr<RenderFrameData> data,
+                                 std::shared_ptr<const SimulationRunner::SimulationConfig> config,
                                  PlotField field,
                                  const VolumeViewState& state)
     {
         // Slices the 6 outer faces and up to 3 planes, downsamples them, and builds coloured meshes
+        // With a part, its triangles are coloured instead of the outer faces
         // Only rebuilds on a new result or a change to the time step, colour map, planes or faces
 
         const auto& T = data->GetField(field);
@@ -38,7 +40,7 @@ namespace HeatTransfer::Visualisation
         const double tMax = data->GetFieldMax(field);
 
         auto slice = [&](SliceAxis axis, int index)
-        { return Slicer::Slice(T, axis, index, PLANE_POINTS); };
+        { return Slicer::Slice(T, data->GetPointMask(), axis, index, PLANE_POINTS); };
 
         _sliceMesh.Clear();
 
@@ -48,6 +50,21 @@ namespace HeatTransfer::Visualisation
             {
                 _sliceMesh.AddSlice(slice((SliceAxis)axis, planeIndex[axis]), tMin, tMax, colormap);
             }
+        }
+
+        const auto& partGeometry = config->PartGeometry;
+
+        _partMesh.Clear();
+
+        if (state.ShowOuterFaces && partGeometry.has_value())
+        {
+            _partMesh.AddPart(partGeometry.value(),
+                              config->Parameters.GridSpacing,
+                              T,
+                              data->GetPointMask(),
+                              tMin,
+                              tMax,
+                              colormap);
         }
 
         // The outer faces, ordered as Core::Faces::ALL (left, right, top, bottom, front, back)
@@ -63,7 +80,7 @@ namespace HeatTransfer::Visualisation
         {
             _faceMeshes[i].Clear();
 
-            if (state.ShowOuterFaces)
+            if (state.ShowOuterFaces && !partGeometry.has_value())
             {
                 _faceMeshes[i].AddSlice(
                     slice(faces[i].first, faces[i].second), tMin, tMax, colormap);
@@ -82,6 +99,11 @@ namespace HeatTransfer::Visualisation
     std::array<VolumeMesh, 6>& VolumeMeshCache::GetFaceMeshes()
     {
         return _faceMeshes;
+    }
+
+    VolumeMesh& VolumeMeshCache::GetPartMesh()
+    {
+        return _partMesh;
     }
 
     VolumeMesh& VolumeMeshCache::GetSliceMesh()

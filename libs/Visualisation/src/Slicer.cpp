@@ -7,8 +7,11 @@
 
 namespace HeatTransfer::Visualisation
 {
-    SliceData
-    Slicer::Slice(const Core::Tensor3d& field, SliceAxis axis, int index, int targetNumPoints)
+    SliceData Slicer::Slice(const Core::Tensor3d& field,
+                            const Core::Tensor3d& pointMask,
+                            SliceAxis axis,
+                            int index,
+                            int targetNumPoints)
     {
         ZoneScoped;
 
@@ -60,6 +63,7 @@ namespace HeatTransfer::Visualisation
         slice.U.reserve(N);
         slice.V.reserve(N);
         slice.Values.reserve(N);
+        slice.IsInPart.reserve(N);
         slice.Xs.reserve(N);
         slice.Ys.reserve(N);
         slice.Zs.reserve(N);
@@ -95,6 +99,7 @@ namespace HeatTransfer::Visualisation
                 slice.U.push_back((double)u);
                 slice.V.push_back((double)v);
                 slice.Values.push_back(field(i, j, k));
+                slice.IsInPart.push_back(pointMask(i, j, k) != 0.0);
 
                 slice.Xs.push_back((double)j);
                 slice.Ys.push_back((double)i);
@@ -107,7 +112,19 @@ namespace HeatTransfer::Visualisation
         slice.VMin = 0.0;
         slice.VMax = (double)(vSize - 1);
 
-        const auto [minIt, maxIt] = std::minmax_element(slice.Values.begin(), slice.Values.end());
+        std::vector<double> partValues;
+
+        for (std::size_t n = 0; n < slice.Values.size(); n++)
+        {
+            if (slice.IsInPart[n])
+            {
+                partValues.push_back(slice.Values[n]);
+            }
+        }
+
+        const auto& rangeValues = partValues.empty() ? slice.Values : partValues;
+
+        const auto [minIt, maxIt] = std::minmax_element(rangeValues.begin(), rangeValues.end());
         slice.ValueMin = *minIt;
         slice.ValueMax = *maxIt;
 

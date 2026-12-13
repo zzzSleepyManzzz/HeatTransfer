@@ -8,6 +8,8 @@
 #include "HeatTransfer/Core/Tensor3dMapper.h"
 #include "HeatTransfer/Core/Tensor3dSampler.h"
 
+#include "HeatTransfer/Visualisation/PartMask.h"
+
 namespace HeatTransfer::Visualisation
 {
     RenderFrameData::RenderFrameData(
@@ -16,7 +18,11 @@ namespace HeatTransfer::Visualisation
         , _residual(output->ResidualTensor)
         , _temperatureSnapshots(output->TemperatureSnapshots)
         , _residualSnapshots(output->ResidualSnapshots)
+        , _pointMask(std::make_shared<Core::Tensor3d>(PartMask::BuildPointMask(*output->SolidMask)))
+        , _hasEmptyCells(Core::Tensor3dMapper::AsVector(*output->SolidMask).minCoeff() == 0.0)
         , _snapshotStride(output->SnapshotStride)
+        , _snapshotPointMask(std::make_shared<Core::Tensor3d>(
+              Core::Tensor3dSampler::Downsample(*_pointMask, _snapshotStride)))
         , _dimensions(output->TemperatureTensor->dimensions())
         , _timeStep(GetNumberOfTimeSteps())
     {
@@ -30,25 +36,24 @@ namespace HeatTransfer::Visualisation
 
     void RenderFrameData::ComputeFieldRanges()
     {
-        const auto T = Core::Tensor3dMapper::AsVector(*_temperature);
-        const auto R = Core::Tensor3dMapper::AsVector(*_residual);
+        _temperature_min = PartMask::Min(*_temperature, *_pointMask);
+        _temperature_max = PartMask::Max(*_temperature, *_pointMask);
 
-        _temperature_min = T.minCoeff();
-        _temperature_max = T.maxCoeff();
-
-        _residual_min = R.minCoeff();
-        _residual_max = R.maxCoeff();
+        _residual_min = PartMask::Min(*_residual, *_pointMask);
+        _residual_max = PartMask::Max(*_residual, *_pointMask);
 
         for (std::size_t i = 0; i < _temperatureSnapshots.size(); i++)
         {
-            const auto temperature = Core::Tensor3dMapper::AsVector(*_temperatureSnapshots[i]);
-            const auto residual = Core::Tensor3dMapper::AsVector(*_residualSnapshots[i]);
+            const auto& temperature = *_temperatureSnapshots[i];
+            const auto& residual = *_residualSnapshots[i];
 
-            _temperature_min = std::min(_temperature_min, temperature.minCoeff());
-            _temperature_max = std::max(_temperature_max, temperature.maxCoeff());
+            _temperature_min =
+                std::min(_temperature_min, PartMask::Min(temperature, *_snapshotPointMask));
+            _temperature_max =
+                std::max(_temperature_max, PartMask::Max(temperature, *_snapshotPointMask));
 
-            _residual_min = std::min(_residual_min, residual.minCoeff());
-            _residual_max = std::max(_residual_max, residual.maxCoeff());
+            _residual_min = std::min(_residual_min, PartMask::Min(residual, *_snapshotPointMask));
+            _residual_max = std::max(_residual_max, PartMask::Max(residual, *_snapshotPointMask));
         }
     }
 
@@ -117,6 +122,16 @@ namespace HeatTransfer::Visualisation
         return field == PlotField::RESIDUAL ? _residual_max : _temperature_max;
     }
 
+    const Core::Tensor3d& RenderFrameData::GetPointMask()
+    {
+        return *_pointMask;
+    }
+
+    bool RenderFrameData::HasEmptyCells()
+    {
+        return _hasEmptyCells;
+    }
+
     int RenderFrameData::GetTimeStep()
     {
         return _timeStep;
@@ -133,11 +148,25 @@ namespace HeatTransfer::Visualisation
 
         _timeStep = std::clamp(timeStep, 0, GetNumberOfTimeSteps());
 
-        *_temperature = Core::Tensor3dSampler::Upsample(
-            *_temperatureSnapshots[_timeStep], _snapshotStride, _dimensions);
+        *_temperature = UpsampleSnapshot(*_temperatureSnapshots[_timeStep]);
+        *_residual = UpsampleSnapshot(*_residualSnapshots[_timeStep]);
+    }
 
-        *_residual = Core::Tensor3dSampler::Upsample(
-            *_residualSnapshots[_timeStep], _snapshotStride, _dimensions);
+    Core::Tensor3d RenderFrameData::UpsampleSnapshot(const Core::Tensor3d& snapshot)
+    {
+        auto upsampled = Core::Tensor3dSampler::Upsample(snapshot, _snapshotStride, _dimensions);
+
+        if (!_hasEmptyCells)
+            return upsampled;
+
+        const Core::Tensor3d partSnapshot = snapshot * *_snapshotPointMask;
+
+        const auto upsampledPart =
+            Core::Tensor3dSampler::Upsample(partSnapshot, _snapshotStride, _dimensions);
+        const auto upsampledPointMask =
+            Core::Tensor3dSampler::Upsample(*_snapshotPointMask, _snapshotStride, _dimensions);
+
+        return (upsampledPointMask > 0.0).select(upsampledPart / upsampledPointMask, upsampled);
     }
 
     const PlotSeries& RenderFrameData::GetIterations()

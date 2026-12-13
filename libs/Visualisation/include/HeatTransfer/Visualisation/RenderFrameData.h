@@ -24,6 +24,9 @@ namespace HeatTransfer::Visualisation
         double GetFieldMin(PlotField field);
         double GetFieldMax(PlotField field);
 
+        const Core::Tensor3d& GetPointMask();
+        bool HasEmptyCells();
+
         int GetTimeStep();
         int GetNumberOfTimeSteps();
         void SetTimeStep(int timeStep);
@@ -37,7 +40,10 @@ namespace HeatTransfer::Visualisation
 
         std::vector<std::shared_ptr<Core::Tensor3d>> _temperatureSnapshots;
         std::vector<std::shared_ptr<Core::Tensor3d>> _residualSnapshots;
+        std::shared_ptr<Core::Tensor3d> _pointMask;
+        bool _hasEmptyCells;
         int _snapshotStride;
+        std::shared_ptr<Core::Tensor3d> _snapshotPointMask;
         Core::Tensor3d::Dimensions _dimensions;
         int _timeStep;
 
@@ -59,6 +65,7 @@ namespace HeatTransfer::Visualisation
 
         void ComputeFieldRanges();
         void PopulateTimeStepFields();
+        Core::Tensor3d UpsampleSnapshot(const Core::Tensor3d& snapshot);
         void
         PopulateConvergenceSeries(const HeatTransfer::SimulationRunner::SimulationOutput& output);
         static void ComputeRange(PlotSeries& series);
