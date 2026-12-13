@@ -68,7 +68,7 @@ namespace HeatTransfer::Visualisation
         static void SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing);
         double GetGridSpacing();
         void CreateSurfacePlot(SurfacePlotState& state);
-        SliceData CreateSliceSelector(const Core::Tensor3d& field);
+        SliceData CreateSliceSelector(const Core::Tensor3d& field, const Core::Tensor3d& pointMask);
         void CreateConvergencePlots(ConvergencePlotsState& state);
         void CreateConvergencePlot(const ConvergencePlotsState& state,
                                    Core::TrackingMetric statistic,

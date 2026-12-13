@@ -18,6 +18,8 @@ namespace HeatTransfer::Solver
 
         static Core::Tensor3d BuildFullMask(const Core::SimulationParameters& parameters);
 
+        static Core::Tensor3d BuildPointMask(const Core::Tensor3d& solidMask);
+
     private:
         // Used by libigl - default values used
 

@@ -19,6 +19,7 @@ namespace HeatTransfer::Visualisation
         std::vector<double> U; // Horizontal plot coordinate of each sample [cells]
         std::vector<double> V; // Vertical plot coordinate of each sample [cells]
         std::vector<double> Values;
+        std::vector<bool> IsInPart;
 
         // Position of each sample in the 3D domain [cells]
         std::vector<double> Xs;

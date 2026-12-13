@@ -42,12 +42,20 @@ namespace HeatTransfer::Visualisation
 
         static constexpr const char* LETTER_NAMES[2] = {"H", "T"};
 
+        static constexpr const char* UNIT_OPTIONS[3] = {"Millimetres", "Inches", "Metres"};
+
+        static constexpr double METRES_PER_UNIT[3] = {1e-3, 0.0254, 1.0};
+
+        static constexpr long long MAX_GRID_POINTS = 20'000'000;
+
         std::shared_ptr<SettingsState> _settingsState;
 
         void ShowSideBar();
 
         void AddProgress();
         void AddSettings();
+        void AddPartGeometryButton();
+        bool ImportPart();
         void AddParametersButton();
         void AddMaterialPropertiesButton();
         void AddBoundaryConditionsButton();

@@ -19,6 +19,11 @@ namespace HeatTransfer::Visualisation
         int ResidualTrackingMetric = 0; // MAX by default
         int ErrorTrackingMetric = 0;    // MAX by default
 
+        std::string PartPath;
+        int PartUnits;
+        int CellsAlongLongestSide;
+        std::string PartError;
+
         HeatTransfer::SimulationRunner::SimulationConfig SimulationConfig = {
             .Parameters = Core::SimulationParameters::Default(),
             .MaterialProperties = Core::MaterialProperties::Default(),

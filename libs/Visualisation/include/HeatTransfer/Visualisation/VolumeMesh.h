@@ -3,6 +3,10 @@
 #include <vector>
 
 #include <imgui.h>
+#include <implot3d.h>
+
+#include "HeatTransfer/Core/Tensor3d.h"
+#include "HeatTransfer/Core/Triangle.h"
 
 #include "HeatTransfer/Visualisation/SliceData.h"
 
@@ -12,6 +16,16 @@ namespace HeatTransfer::Visualisation
     {
     public:
         void AddSlice(const SliceData& slice, double valueMin, double valueMax, int colormap);
+        void AddSurface(const SliceData& slice, double valueMin, double valueMax, int colormap);
+        void AddPart(const std::vector<Core::Triangle>& partGeometry,
+                     double gridSpacing,
+                     const Core::Tensor3d& field,
+                     const Core::Tensor3d& pointMask,
+                     double valueMin,
+                     double valueMax,
+                     int colormap);
+
+        VolumeMesh BuildFrontFaces(const ImPlot3DQuat& rotation) const;
 
         void Clear();
         bool IsEmpty() const;
@@ -23,10 +37,32 @@ namespace HeatTransfer::Visualisation
         std::vector<ImU32>& GetColours();
 
     private:
+        static constexpr double MAX_EDGE = 3.0;
+        static constexpr int TARGET_TRIANGLES = 30000;
+
         std::vector<double> _xs;
         std::vector<double> _ys;
         std::vector<double> _zs;
         std::vector<unsigned int> _indices;
         std::vector<ImU32> _colours; // One per index, since ImPlot3D colours triangle corners
+
+        void AddGrid(const SliceData& slice,
+                     const std::vector<double>& xs,
+                     const std::vector<double>& ys,
+                     const std::vector<double>& zs,
+                     double valueMin,
+                     double valueMax,
+                     int colormap);
+
+        static double ComputeSignedVolume(const std::vector<Core::Triangle>& partGeometry);
+        static double ComputeMaxEdge(const std::vector<Core::Triangle>& partGeometry,
+                                     double gridSpacing);
+        static int CountSegments(const Eigen::Vector3d& a,
+                                 const Eigen::Vector3d& b,
+                                 const Eigen::Vector3d& c,
+                                 double maxEdge);
+        static double SampleField(const Core::Tensor3d& field,
+                                  const Core::Tensor3d& pointMask,
+                                  const Eigen::Vector3d& point);
     };
 }

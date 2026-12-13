@@ -46,6 +46,8 @@ namespace HeatTransfer::Solver
 
         std::shared_ptr<Core::Tensor3d> GetTemperatureTensor();
         std::shared_ptr<Core::Tensor3d> GetResidualTensor();
+        std::shared_ptr<Core::Tensor3d> GetSolidMask();
+        std::shared_ptr<Core::Tensor3d> GetPointMask();
 
         const std::vector<std::shared_ptr<Core::Tensor3d>>& GetTemperatureSnapshots();
         const std::vector<std::shared_ptr<Core::Tensor3d>>& GetResidualSnapshots();
@@ -64,6 +66,8 @@ namespace HeatTransfer::Solver
         std::vector<std::shared_ptr<Core::TimeStepMetric>> _timeStepMetrics;
         std::shared_ptr<Core::Tensor3d> _temperatureTensor;
         std::shared_ptr<Core::Tensor3d> _residualTensor;
+        std::shared_ptr<Core::Tensor3d> _solidMask;
+        std::shared_ptr<Core::Tensor3d> _pointMask;
         std::vector<std::shared_ptr<Core::Tensor3d>> _temperatureSnapshots;
         std::vector<std::shared_ptr<Core::Tensor3d>> _residualSnapshots;
         int _snapshotStride;

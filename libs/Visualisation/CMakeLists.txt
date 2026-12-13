@@ -12,6 +12,7 @@ add_library(Visualisation
     src/RendererModel.cpp
     src/RenderFrameData.cpp
     src/StatisticsData.cpp
+    src/PartMask.cpp
     src/SliceData.cpp
     src/Slicer.cpp
     src/VolumeMesh.cpp
@@ -29,15 +30,18 @@ add_library(Visualisation
 # Get ImGui's base path and store it
 get_target_property(IMGUI_BASE_DIR imgui::imgui INTERFACE_INCLUDE_DIRECTORIES)
 set(IMGUI_BINDINGS "${IMGUI_BASE_DIR}/../res/bindings")
+set(IMGUI_STDLIB "${IMGUI_BASE_DIR}/../res/misc/cpp")
 
 target_sources(Visualisation PRIVATE
     "${IMGUI_BINDINGS}/imgui_impl_glfw.cpp"
     "${IMGUI_BINDINGS}/imgui_impl_opengl3.cpp"
+    "${IMGUI_STDLIB}/imgui_stdlib.cpp"
 )
 
 target_include_directories(Visualisation
     PUBLIC include
     PUBLIC "${IMGUI_BINDINGS}"
+    PRIVATE "${IMGUI_STDLIB}"
 )
 
 target_include_directories(Visualisation SYSTEM

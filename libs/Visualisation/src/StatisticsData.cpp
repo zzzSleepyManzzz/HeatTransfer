@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "HeatTransfer/Core/Tensor3dMapper.h"
+#include "HeatTransfer/Visualisation/PartMask.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -11,11 +11,12 @@ namespace HeatTransfer::Visualisation
         double durationInSeconds)
         : _durationInSeconds(durationInSeconds)
     {
-        const auto T = Core::Tensor3dMapper::AsVector(*output->TemperatureTensor);
+        const auto& temperature = *output->TemperatureTensor;
+        const auto& pointMask = *output->PointMask;
 
-        _minTemperature = T.minCoeff();
-        _maxTemperature = T.maxCoeff();
-        _meanTemperature = T.mean();
+        _minTemperature = PartMask::Min(temperature, pointMask);
+        _maxTemperature = PartMask::Max(temperature, pointMask);
+        _meanTemperature = PartMask::Mean(temperature, pointMask);
 
         const auto& errorMetrics = output->ErrorMetrics;
         const auto& residualMetrics = output->ResidualMetrics;
