@@ -72,19 +72,35 @@ namespace HeatTransfer::Visualisation
         {
             for (int u = 0; u < slice.UCount - 1; u++)
             {
-                if (!isInPart(u, v) || !isInPart(u + 1, v) || !isInPart(u + 1, v + 1) ||
-                    !isInPart(u, v + 1))
+                if (isInPart(u, v) && isInPart(u + 1, v) && isInPart(u + 1, v + 1))
                 {
-                    continue;
+                    addCorner(u, v);
+                    addCorner(u + 1, v);
+                    addCorner(u + 1, v + 1);
                 }
 
-                addCorner(u, v);
-                addCorner(u + 1, v);
-                addCorner(u + 1, v + 1);
+                if (isInPart(u, v) && isInPart(u + 1, v + 1) && isInPart(u, v + 1))
+                {
+                    addCorner(u, v);
+                    addCorner(u + 1, v + 1);
+                    addCorner(u, v + 1);
+                }
 
-                addCorner(u, v);
-                addCorner(u + 1, v + 1);
-                addCorner(u, v + 1);
+                if (isInPart(u, v) && isInPart(u + 1, v) && isInPart(u, v + 1) &&
+                    !isInPart(u + 1, v + 1))
+                {
+                    addCorner(u, v);
+                    addCorner(u + 1, v);
+                    addCorner(u, v + 1);
+                }
+
+                if (isInPart(u + 1, v) && isInPart(u + 1, v + 1) && isInPart(u, v + 1) &&
+                    !isInPart(u, v))
+                {
+                    addCorner(u + 1, v);
+                    addCorner(u + 1, v + 1);
+                    addCorner(u, v + 1);
+                }
             }
         }
     }
