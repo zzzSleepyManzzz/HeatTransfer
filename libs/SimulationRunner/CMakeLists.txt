@@ -12,11 +12,11 @@ target_include_directories(SimulationRunner
 
 target_link_libraries(SimulationRunner
     PUBLIC Core
-    PUBLIC Solver
-    
+
     PUBLIC Threads::Threads
 
     PRIVATE IO
+    PRIVATE Solver
     PRIVATE Tracy::TracyClient
 )
 
