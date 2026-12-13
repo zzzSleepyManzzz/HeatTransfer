@@ -813,11 +813,6 @@ namespace HeatTransfer::Visualisation
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
             ImGui::TextWrapped("%s", convergenceStatement);
 
-            float bottomPadding = 80.0f;
-            ImGui::Dummy(ImVec2(0.0f, ImGui::GetContentRegionAvail().y - bottomPadding));
-            ImGui::TextWrapped("Note: Error refers to the per-iteration temperature change (update "
-                               "difference) for brevity");
-
             ImGui::Unindent(10.0f);
         }
     }
