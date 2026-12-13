@@ -11,8 +11,11 @@ namespace HeatTransfer::Visualisation
     public:
         Slicer() = delete;
 
-        static SliceData
-        Slice(const Core::Tensor3d& field, SliceAxis axis, int index, int targetNumPoints);
+        static SliceData Slice(const Core::Tensor3d& field,
+                               const Core::Tensor3d& pointMask,
+                               SliceAxis axis,
+                               int index,
+                               int targetNumPoints);
 
         static int ClampIndex(const Core::Tensor3d& field, SliceAxis axis, int index);
         static int AxisSize(const Core::Tensor3d& field, SliceAxis axis);

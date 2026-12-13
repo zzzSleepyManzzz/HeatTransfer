@@ -115,11 +115,12 @@ namespace HeatTransfer::Visualisation
     void PlotsPanel::CreateVolumeView(PlotField field)
     {
         auto data = _model->GetRenderFrameData();
+        auto config = _model->GetSimulationConfig();
         auto& state = *_volumeViewState;
 
         const bool isResidual = field == PlotField::RESIDUAL;
         auto& meshCache = isResidual ? *_residualVolumeMeshCache : *_temperatureVolumeMeshCache;
-        const auto& T = data->GetField(field);
+        const auto& fieldValues = data->GetField(field);
         const char* valueLabel = isResidual ? "Residual" : "Temperature [K]";
         int& colorMap = isResidual ? state.ResidualColorMap : state.TemperatureColorMap;
 
@@ -157,11 +158,12 @@ namespace HeatTransfer::Visualisation
             ImGui::Checkbox(PLANE_LABELS[axis], &state.ShowPlane[axis]);
             ImGui::SameLine();
 
-            int index = Slicer::ClampIndex(T, (SliceAxis)axis, state.PlaneIndex[axis]);
+            int index = Slicer::ClampIndex(fieldValues, (SliceAxis)axis, state.PlaneIndex[axis]);
 
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
 
-            if (ImGui::SliderInt("Index", &index, 0, Slicer::AxisSize(T, (SliceAxis)axis) - 1))
+            if (ImGui::SliderInt(
+                    "Index", &index, 0, Slicer::AxisSize(fieldValues, (SliceAxis)axis) - 1))
             {
                 state.PlaneIndex[axis] = index;
             }
@@ -171,13 +173,13 @@ namespace HeatTransfer::Visualisation
 
         ImGui::EndDisabled();
 
-        meshCache.Update(data, field, state); // Only updates when needed
+        meshCache.Update(data, config, field, state); // Only updates when needed
 
         // Create mesh plot
 
-        const double xMax = std::max(1.0, (double)Slicer::AxisSize(T, SliceAxis::X) - 1);
-        const double yMax = std::max(1.0, (double)Slicer::AxisSize(T, SliceAxis::Y) - 1);
-        const double zMax = std::max(1.0, (double)Slicer::AxisSize(T, SliceAxis::Z) - 1);
+        const double xMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::X) - 1);
+        const double yMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Y) - 1);
+        const double zMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Z) - 1);
         const double longest = std::max({xMax, yMax, zMax});
 
         ImPlot3D::PushColormap(colorMap);
@@ -255,6 +257,9 @@ namespace HeatTransfer::Visualisation
                     plotMesh(FACE_LABELS[i], faceMeshes[i]);
             }
 
+            auto partMesh = meshCache.GetPartMesh().BuildFrontFaces(rotation);
+            plotMesh("##Part", partMesh);
+
             plotMesh("##Slices", meshCache.GetSliceMesh()); // Empty when outer faces are shown
 
             ImPlot3D::EndPlot();
@@ -321,10 +326,10 @@ namespace HeatTransfer::Visualisation
         std::vector<double> positions;
         std::vector<std::string> labels;
 
-        for (double mm = 0.0; mm <= lengthMm + 1e-9 * lengthMm; mm += step)
+        for (double tickMm = 0.0; tickMm <= lengthMm + 1e-9 * lengthMm; tickMm += step)
         {
-            positions.push_back(mm / (gridSpacing * 1000.0));
-            labels.push_back(std::format("{:g}", mm));
+            positions.push_back(tickMm / (gridSpacing * 1000.0));
+            labels.push_back(std::format("{:g}", tickMm));
         }
 
         std::vector<const char*> labelPointers;
@@ -346,11 +351,11 @@ namespace HeatTransfer::Visualisation
         auto plotData = _model->GetRenderFrameData();
 
         const bool isResidual = state.Field == PlotField::RESIDUAL;
-        const auto& T = plotData->GetField(state.Field);
+        const auto& fieldValues = plotData->GetField(state.Field);
         const char* valueLabel = isResidual ? "Residual" : "Temperature [K]";
         const char* plotId = isResidual ? "## Residual" : "## Temperature";
 
-        const auto slice = CreateSliceSelector(T);
+        const auto slice = CreateSliceSelector(fieldValues, plotData->GetPointMask());
 
         ImPlot3DSurfaceFlags surfacePlotFlags = ImPlot3DSurfaceFlags_None;
 
@@ -435,15 +440,34 @@ namespace HeatTransfer::Visualisation
             spec.Flags = surfacePlotFlags;
             spec.LineColor = ImPlot3D::GetColormapColor(1);
 
-            ImPlot3D::PlotSurface("## Surface Plot",
-                                  slice.U.data(),
-                                  slice.V.data(),
-                                  slice.Values.data(),
-                                  slice.UCount,
-                                  slice.VCount,
-                                  0.0,
-                                  0.0,
-                                  spec);
+            if (plotData->HasEmptyCells())
+            {
+                VolumeMesh mesh;
+                mesh.AddSurface(slice, slice.ValueMin, slice.ValueMax, state.SelectedColorMap);
+
+                spec.FillColors = mesh.GetColours().data();
+
+                ImPlot3D::PlotMesh("## Surface Plot",
+                                   mesh.GetXs().data(),
+                                   mesh.GetYs().data(),
+                                   mesh.GetZs().data(),
+                                   mesh.GetIndices().data(),
+                                   (int)mesh.GetXs().size(),
+                                   (int)mesh.GetIndices().size(),
+                                   spec);
+            }
+            else
+            {
+                ImPlot3D::PlotSurface("## Surface Plot",
+                                      slice.U.data(),
+                                      slice.V.data(),
+                                      slice.Values.data(),
+                                      slice.UCount,
+                                      slice.VCount,
+                                      0.0,
+                                      0.0,
+                                      spec);
+            }
 
             ImPlot3D::EndPlot();
         }
@@ -458,7 +482,8 @@ namespace HeatTransfer::Visualisation
         ImPlot::PopColormap();
     }
 
-    SliceData PlotsPanel::CreateSliceSelector(const Core::Tensor3d& field)
+    SliceData PlotsPanel::CreateSliceSelector(const Core::Tensor3d& field,
+                                              const Core::Tensor3d& pointMask)
     {
         auto& state = *_sliceState;
 
@@ -487,7 +512,7 @@ namespace HeatTransfer::Visualisation
             fitToSlice();
         }
 
-        return Slicer::Slice(field, axis, index, SLICE_PLOT_POINTS);
+        return Slicer::Slice(field, pointMask, axis, index, SLICE_PLOT_POINTS);
     }
 
     void PlotsPanel::CreateConvergencePlots(ConvergencePlotsState& state)

@@ -17,6 +17,8 @@ namespace HeatTransfer::SimulationRunner
         std::shared_ptr<HeatTransfer::Core::Tensor3d> ResidualTensor;
         std::vector<std::shared_ptr<HeatTransfer::Core::Tensor3d>> ResidualSnapshots;
         std::vector<std::shared_ptr<HeatTransfer::Core::ResidualMetric>> ResidualMetrics;
+        std::shared_ptr<HeatTransfer::Core::Tensor3d> SolidMask;
+        std::shared_ptr<HeatTransfer::Core::Tensor3d> PointMask;
         int SnapshotStride;
         bool IsConverged;
     };

@@ -15,7 +15,10 @@
 #include "HeatTransfer/SimulationRunner/SimulationConfig.h"
 #include "HeatTransfer/SimulationRunner/SimulationOutput.h"
 
-#include "HeatTransfer/Solver/ISolver.h"
+namespace HeatTransfer::Solver
+{
+    class ISolver;
+}
 
 namespace HeatTransfer::SimulationRunner
 {
