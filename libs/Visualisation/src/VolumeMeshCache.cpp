@@ -40,8 +40,24 @@ namespace HeatTransfer::Visualisation
         const double tMin = data->GetFieldMin(field);
         const double tMax = data->GetFieldMax(field);
 
-        auto slice = [&](SliceAxis axis, int index)
-        { return Slicer::Slice(fieldValues, data->GetPointMask(), axis, index, PLANE_POINTS); };
+        auto slice = [&](SliceAxis axis, int index, int targetNumPoints)
+        { return Slicer::Slice(fieldValues, data->GetPointMask(), axis, index, targetNumPoints); };
+
+        const int xSize = Slicer::AxisSize(fieldValues, SliceAxis::X);
+        const int ySize = Slicer::AxisSize(fieldValues, SliceAxis::Y);
+        const int zSize = Slicer::AxisSize(fieldValues, SliceAxis::Z);
+
+        const std::array<int, 3> numPlanePoints = {ySize * zSize, xSize * zSize, xSize * ySize};
+
+        int numShownPoints = 0;
+
+        for (int axis = 0; axis < 3; axis++)
+        {
+            if (state.ShowPlane[axis])
+            {
+                numShownPoints += numPlanePoints[axis];
+            }
+        }
 
         _sliceMesh.Clear();
 
@@ -49,7 +65,13 @@ namespace HeatTransfer::Visualisation
         {
             if (state.ShowPlane[axis] && !state.ShowOuterFaces)
             {
-                _sliceMesh.AddSlice(slice((SliceAxis)axis, planeIndex[axis]), tMin, tMax, colormap);
+                const int targetNumPoints =
+                    (int)((double)PLANE_POINTS * numPlanePoints[axis] / numShownPoints);
+
+                _sliceMesh.AddSlice(slice((SliceAxis)axis, planeIndex[axis], targetNumPoints),
+                                    tMin,
+                                    tMax,
+                                    colormap);
             }
         }
 
@@ -84,7 +106,7 @@ namespace HeatTransfer::Visualisation
             if (state.ShowOuterFaces && !partGeometry.has_value())
             {
                 _faceMeshes[i].AddSlice(
-                    slice(faces[i].first, faces[i].second), tMin, tMax, colormap);
+                    slice(faces[i].first, faces[i].second, FACE_POINTS), tMin, tMax, colormap);
             }
         }
 
