@@ -132,7 +132,7 @@ namespace HeatTransfer::Visualisation
         ImGui::SameLine();
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
 
-        ImGui::SliderFloat("View scale", &state.ViewScale, 0.5f, 3.0f, "%.2f");
+        ImGui::SliderFloat("View scale", &state.ViewScale, 0.5f, 5.0f, "%.2f");
 
         CreateTimeStepSlider();
 
