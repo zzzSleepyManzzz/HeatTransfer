@@ -11,7 +11,7 @@
 
 namespace HeatTransfer::Visualisation
 {
-    struct SettingsState
+    struct SetupState
     {
         int Smoother = 3;               // Red-Black SOR by default
         int ResidualTrackingMetric = 0; // MAX by default

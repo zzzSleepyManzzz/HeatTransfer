@@ -7,7 +7,7 @@
 #include "HeatTransfer/Core/TrackingMetric.h"
 
 #include "HeatTransfer/Visualisation/IPanel.h"
-#include "HeatTransfer/Visualisation/SettingsState.h"
+#include "HeatTransfer/Visualisation/SetupState.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -50,7 +50,7 @@ namespace HeatTransfer::Visualisation
 
         static constexpr long long MAX_GRID_POINTS = 20'000'000;
 
-        std::shared_ptr<SettingsState> _settingsState;
+        std::shared_ptr<SetupState> _setupState;
 
         void ShowSideBar();
 
