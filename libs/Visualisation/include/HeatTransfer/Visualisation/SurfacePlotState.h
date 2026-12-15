@@ -10,7 +10,7 @@ namespace HeatTransfer::Visualisation
 
         bool ResetZoom = false;
         bool FitToSlice = false;  // Refit the axes to a new slice, keeping the rotation
-        int SelectedColorMap = 6; // Hot by default
+        int SelectedColorMap = 9; // Jet by default
 
         bool HideLinesOn = false;
         bool RemoveFillOn = false;

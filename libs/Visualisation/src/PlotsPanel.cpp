@@ -448,7 +448,7 @@ namespace HeatTransfer::Visualisation
             ImPlot3DSpec spec;
             spec.FillAlpha = 1.0f;
             spec.Flags = surfacePlotFlags;
-            spec.LineColor = ImPlot3D::GetColormapColor(1);
+            spec.LineColor = ImVec4(0.0f, 0.0f, 0.0f, 0.3f);
 
             if (plotData->HasEmptyCells())
             {

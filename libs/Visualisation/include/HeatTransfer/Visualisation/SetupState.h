@@ -11,10 +11,8 @@
 
 namespace HeatTransfer::Visualisation
 {
-    struct SettingsState
+    struct SetupState
     {
-        bool LightModeOn = false;
-        float FontScaling = 1.0f;
         int Smoother = 3;               // Red-Black SOR by default
         int ResidualTrackingMetric = 0; // MAX by default
         int ErrorTrackingMetric = 0;    // MAX by default

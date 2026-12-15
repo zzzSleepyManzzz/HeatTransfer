@@ -20,6 +20,7 @@ add_library(Visualisation
     src/SidePanel.cpp
     src/PlotsPanel.cpp
     src/ConsolePanel.cpp
+    src/Theme.cpp
 
     ${implot3d_SOURCE_DIR}/implot3d.cpp
     ${implot3d_SOURCE_DIR}/implot3d_items.cpp
