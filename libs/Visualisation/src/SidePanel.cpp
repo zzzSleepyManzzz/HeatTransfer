@@ -8,6 +8,8 @@
 
 #include "HeatTransfer/SimulationRunner/PartImporter.h"
 
+#include "HeatTransfer/Visualisation/Theme.h"
+
 namespace HeatTransfer::Visualisation
 {
     SidePanel::SidePanel(std::shared_ptr<ConsoleLogger> logger)
@@ -34,7 +36,7 @@ namespace HeatTransfer::Visualisation
         ImGui::Begin("Side Bar", nullptr, windowFlags);
         {
             AddProgress();
-            AddSettings();
+            AddSetup();
             AddStatistics();
         }
         ImGui::End();
@@ -53,49 +55,29 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    void SidePanel::AddSettings()
+    void SidePanel::AddSetup()
     {
-        if (ImGui::CollapsingHeader("Settings", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader("Setup", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            // Light mode check box
+            // Analysis type combo box
 
-            ImGui::Text("Turn light mode on");
-
-            ImGui::SameLine();
-
-            if (ImGui::Checkbox("##Turn light mode on", &_settingsState->LightModeOn))
-            {
-                if (_settingsState->LightModeOn)
-                    ImGui::StyleColorsLight();
-                else
-                    ImGui::StyleColorsDark();
-            }
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            // Font Scaling
-
-            if (ImGui::SliderFloat(
-                    "Font Scaling", &_settingsState->FontScaling, 0.5f, 2.0f, "%.2f"))
-            {
-                ImGui::GetStyle().FontScaleMain = _settingsState->FontScaling;
-            }
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            // Transient simulation check box
-
-            ImGui::Text("Transient simulation");
+            ImGui::AlignTextToFramePadding();
+            ImGui::Text("Analysis type");
 
             ImGui::SameLine();
+            ImGui::SetNextItemWidth(-1);
 
-            bool transientOn = _settingsState->SimulationConfig.InitialConditions.has_value();
+            const bool transientOn = _settingsState->SimulationConfig.InitialConditions.has_value();
+            int analysisType = transientOn ? 1 : 0;
 
-            if (ImGui::Checkbox("##Transient simulation", &transientOn))
+            if (ImGui::Combo("##Analysis type",
+                             &analysisType,
+                             ANALYSIS_TYPE_OPTIONS,
+                             IM_ARRAYSIZE(ANALYSIS_TYPE_OPTIONS)))
             {
-                if (transientOn)
+                if (analysisType == 1)
                     _settingsState->SimulationConfig.InitialConditions =
                         _settingsState->TemporaryInitialConditions;
                 else
@@ -741,6 +723,11 @@ namespace HeatTransfer::Visualisation
         const bool isRunning = _model->IsSimulationRunning();
         const ImVec2 size(-1, 1.4f * ImGui::GetFrameHeight());
 
+        if (!isRunning)
+        {
+            Theme::PushPrimaryButton();
+        }
+
         if (ImGui::Button(isRunning ? "Cancel" : "Run", size))
         {
             if (isRunning)
@@ -752,6 +739,11 @@ namespace HeatTransfer::Visualisation
 
                 _model->UpdateModel(config);
             }
+        }
+
+        if (!isRunning)
+        {
+            Theme::PopPrimaryButton();
         }
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
@@ -784,7 +776,7 @@ namespace HeatTransfer::Visualisation
             ImGui::Indent(10.0f);
 
             ImGui::SeparatorText("Performance");
-            ImGui::Text("FPS : %.1f FPS", ImGui::GetIO().Framerate);
+            ImGui::Text("Frame rate : %.1f FPS", ImGui::GetIO().Framerate);
             ImGui::Text("Simulation duration : %.2f seconds", durationInSeconds);
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));

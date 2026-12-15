@@ -24,6 +24,7 @@
 #include "HeatTransfer/Visualisation/PlotsPanel.h"
 #include "HeatTransfer/Visualisation/RendererModel.h"
 #include "HeatTransfer/Visualisation/SidePanel.h"
+#include "HeatTransfer/Visualisation/Theme.h"
 
 namespace HeatTransfer::Visualisation
 {

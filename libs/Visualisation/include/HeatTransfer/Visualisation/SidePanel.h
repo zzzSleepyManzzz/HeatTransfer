@@ -18,6 +18,8 @@ namespace HeatTransfer::Visualisation
         void Render(std::shared_ptr<RendererModel> model) override;
 
     private:
+        static constexpr const char* ANALYSIS_TYPE_OPTIONS[2] = {"Steady-state", "Transient"};
+
         static constexpr const char* SMOOTHER_OPTIONS[4] = {
             "Jacobi", "Gauss-Seidel", "Successive over relaxation", "Red-Black SOR"};
 
@@ -53,7 +55,7 @@ namespace HeatTransfer::Visualisation
         void ShowSideBar();
 
         void AddProgress();
-        void AddSettings();
+        void AddSetup();
         void AddPartGeometryButton();
         bool ImportPart();
         void AddParametersButton();
