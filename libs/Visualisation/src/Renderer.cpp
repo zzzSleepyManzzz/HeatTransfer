@@ -70,7 +70,7 @@ namespace HeatTransfer::Visualisation
         ImPlot3D::CreateContext();
 
         // Setup style
-        ImGui::StyleColorsDark();
+        Theme::ApplyCharcoal();
 
         const auto dpiScale = ImGui_ImplGlfw_GetContentScaleForMonitor(primaryMonitor);
 

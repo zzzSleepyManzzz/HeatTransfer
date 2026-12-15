@@ -9,8 +9,8 @@ namespace HeatTransfer::Visualisation
         bool ResetZoom = false;
         float ViewScale = 1.0f;
 
-        int TemperatureColorMap = 6; // Hot by default
-        int ResidualColorMap = 6;
+        int TemperatureColorMap = 9; // Jet by default
+        int ResidualColorMap = 9;
 
         bool ShowOuterFaces = true;
 

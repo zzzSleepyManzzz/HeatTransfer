@@ -7,7 +7,7 @@
 #include "HeatTransfer/Core/TrackingMetric.h"
 
 #include "HeatTransfer/Visualisation/IPanel.h"
-#include "HeatTransfer/Visualisation/SettingsState.h"
+#include "HeatTransfer/Visualisation/SetupState.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -18,6 +18,8 @@ namespace HeatTransfer::Visualisation
         void Render(std::shared_ptr<RendererModel> model) override;
 
     private:
+        static constexpr const char* ANALYSIS_TYPE_OPTIONS[2] = {"Steady-state", "Transient"};
+
         static constexpr const char* SMOOTHER_OPTIONS[4] = {
             "Jacobi", "Gauss-Seidel", "Successive over relaxation", "Red-Black SOR"};
 
@@ -48,12 +50,12 @@ namespace HeatTransfer::Visualisation
 
         static constexpr long long MAX_GRID_POINTS = 20'000'000;
 
-        std::shared_ptr<SettingsState> _settingsState;
+        std::shared_ptr<SetupState> _setupState;
 
         void ShowSideBar();
 
         void AddProgress();
-        void AddSettings();
+        void AddSetup();
         void AddPartGeometryButton();
         bool ImportPart();
         void AddParametersButton();

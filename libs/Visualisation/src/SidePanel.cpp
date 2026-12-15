@@ -8,13 +8,15 @@
 
 #include "HeatTransfer/SimulationRunner/PartImporter.h"
 
+#include "HeatTransfer/Visualisation/Theme.h"
+
 namespace HeatTransfer::Visualisation
 {
     SidePanel::SidePanel(std::shared_ptr<ConsoleLogger> logger)
-        : IPanel(logger), _settingsState(std::make_shared<SettingsState>())
+        : IPanel(logger), _setupState(std::make_shared<SetupState>())
     {
-        _settingsState->PartUnits = 0;
-        _settingsState->CellsAlongLongestSide = 200;
+        _setupState->PartUnits = 0;
+        _setupState->CellsAlongLongestSide = 200;
     }
 
     void SidePanel::Render(std::shared_ptr<RendererModel> model)
@@ -34,7 +36,7 @@ namespace HeatTransfer::Visualisation
         ImGui::Begin("Side Bar", nullptr, windowFlags);
         {
             AddProgress();
-            AddSettings();
+            AddSetup();
             AddStatistics();
         }
         ImGui::End();
@@ -53,53 +55,33 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    void SidePanel::AddSettings()
+    void SidePanel::AddSetup()
     {
-        if (ImGui::CollapsingHeader("Settings", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader("Setup", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            // Light mode check box
+            // Analysis type combo box
 
-            ImGui::Text("Turn light mode on");
-
-            ImGui::SameLine();
-
-            if (ImGui::Checkbox("##Turn light mode on", &_settingsState->LightModeOn))
-            {
-                if (_settingsState->LightModeOn)
-                    ImGui::StyleColorsLight();
-                else
-                    ImGui::StyleColorsDark();
-            }
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            // Font Scaling
-
-            if (ImGui::SliderFloat(
-                    "Font Scaling", &_settingsState->FontScaling, 0.5f, 2.0f, "%.2f"))
-            {
-                ImGui::GetStyle().FontScaleMain = _settingsState->FontScaling;
-            }
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            // Transient simulation check box
-
-            ImGui::Text("Transient simulation");
+            ImGui::AlignTextToFramePadding();
+            ImGui::Text("Analysis type");
 
             ImGui::SameLine();
+            ImGui::SetNextItemWidth(-1);
 
-            bool transientOn = _settingsState->SimulationConfig.InitialConditions.has_value();
+            const bool transientOn = _setupState->SimulationConfig.InitialConditions.has_value();
+            int analysisType = transientOn ? 1 : 0;
 
-            if (ImGui::Checkbox("##Transient simulation", &transientOn))
+            if (ImGui::Combo("##Analysis type",
+                             &analysisType,
+                             ANALYSIS_TYPE_OPTIONS,
+                             IM_ARRAYSIZE(ANALYSIS_TYPE_OPTIONS)))
             {
-                if (transientOn)
-                    _settingsState->SimulationConfig.InitialConditions =
-                        _settingsState->TemporaryInitialConditions;
+                if (analysisType == 1)
+                    _setupState->SimulationConfig.InitialConditions =
+                        _setupState->TemporaryInitialConditions;
                 else
-                    _settingsState->SimulationConfig.InitialConditions = std::nullopt;
+                    _setupState->SimulationConfig.InitialConditions = std::nullopt;
             }
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
@@ -119,7 +101,7 @@ namespace HeatTransfer::Visualisation
     {
         if (ImGui::Button("Part Geometry", ImVec2(-1, 0)))
         {
-            _settingsState->PartError.clear();
+            _setupState->PartError.clear();
 
             ImGui::OpenPopup("Import part geometry");
         }
@@ -144,29 +126,29 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            ImGui::InputText("STL file path", &_settingsState->PartPath);
+            ImGui::InputText("STL file path", &_setupState->PartPath);
 
             ImGui::Combo(
-                "Units", &_settingsState->PartUnits, UNIT_OPTIONS, IM_ARRAYSIZE(UNIT_OPTIONS));
+                "Units", &_setupState->PartUnits, UNIT_OPTIONS, IM_ARRAYSIZE(UNIT_OPTIONS));
 
             if (ImGui::InputInt("Cells along the longest side",
-                                &_settingsState->CellsAlongLongestSide))
+                                &_setupState->CellsAlongLongestSide))
             {
-                _settingsState->CellsAlongLongestSide =
-                    std::max(3, _settingsState->CellsAlongLongestSide);
+                _setupState->CellsAlongLongestSide =
+                    std::max(3, _setupState->CellsAlongLongestSide);
             }
 
-            const auto& partGeometry = _settingsState->SimulationConfig.PartGeometry;
+            const auto& partGeometry = _setupState->SimulationConfig.PartGeometry;
 
             if (partGeometry.has_value())
             {
                 ImGui::Text("Loaded part: %zu triangles", partGeometry.value().size());
             }
 
-            if (!_settingsState->PartError.empty())
+            if (!_setupState->PartError.empty())
             {
                 ImGui::TextColored(
-                    ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", _settingsState->PartError.c_str());
+                    ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", _setupState->PartError.c_str());
             }
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
@@ -179,7 +161,7 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("Remove part", ImVec2(-1, 0)))
             {
-                _settingsState->SimulationConfig.PartGeometry = std::nullopt;
+                _setupState->SimulationConfig.PartGeometry = std::nullopt;
 
                 _logger->Add("Removed the part, so the whole box is simulated");
 
@@ -214,19 +196,19 @@ namespace HeatTransfer::Visualisation
         try
         {
             const auto partGeometry = SimulationRunner::PartImporter::Import(
-                _settingsState->PartPath, METRES_PER_UNIT[_settingsState->PartUnits]);
+                _setupState->PartPath, METRES_PER_UNIT[_setupState->PartUnits]);
 
             const auto parameters = SimulationRunner::PartImporter::FitGridToPart(
                 partGeometry,
-                _settingsState->CellsAlongLongestSide,
-                _settingsState->SimulationConfig.Parameters);
+                _setupState->CellsAlongLongestSide,
+                _setupState->SimulationConfig.Parameters);
 
             const long long points =
                 (long long)parameters.Rows * parameters.Columns * parameters.Layers;
 
             if (points > MAX_GRID_POINTS)
             {
-                _settingsState->PartError = std::format(
+                _setupState->PartError = std::format(
                     "The grid would have {:.1f} million points, over the limit of {} million. Use "
                     "fewer cells along the longest side",
                     points / 1e6,
@@ -235,14 +217,14 @@ namespace HeatTransfer::Visualisation
                 return false;
             }
 
-            _settingsState->SimulationConfig.PartGeometry = partGeometry;
-            _settingsState->SimulationConfig.Parameters = parameters;
-            _settingsState->TemporaryParameters = parameters;
+            _setupState->SimulationConfig.PartGeometry = partGeometry;
+            _setupState->SimulationConfig.Parameters = parameters;
+            _setupState->TemporaryParameters = parameters;
 
             _logger->Add(
                 std::format("Imported {}: {} triangles on a grid of {} x {} x {} points, "
                             "with a spacing of {:.3g} mm",
-                            std::filesystem::path(_settingsState->PartPath).filename().string(),
+                            std::filesystem::path(_setupState->PartPath).filename().string(),
                             partGeometry.size(),
                             parameters.Columns,
                             parameters.Rows,
@@ -253,7 +235,7 @@ namespace HeatTransfer::Visualisation
         }
         catch (const std::exception& exception)
         {
-            _settingsState->PartError = exception.what();
+            _setupState->PartError = exception.what();
 
             return false;
         }
@@ -287,41 +269,41 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            const bool hasPart = _settingsState->SimulationConfig.PartGeometry.has_value();
+            const bool hasPart = _setupState->SimulationConfig.PartGeometry.has_value();
 
             ImGui::BeginDisabled(hasPart);
 
             if (ImGui::InputInt("Number of rows (y, width)",
-                                &_settingsState->TemporaryParameters.Rows))
+                                &_setupState->TemporaryParameters.Rows))
             {
-                _settingsState->TemporaryParameters.Rows =
-                    std::max(4, _settingsState->TemporaryParameters.Rows);
+                _setupState->TemporaryParameters.Rows =
+                    std::max(4, _setupState->TemporaryParameters.Rows);
             }
             if (ImGui::InputInt("Number of columns (x, length)",
-                                &_settingsState->TemporaryParameters.Columns))
+                                &_setupState->TemporaryParameters.Columns))
             {
-                _settingsState->TemporaryParameters.Columns =
-                    std::max(4, _settingsState->TemporaryParameters.Columns);
+                _setupState->TemporaryParameters.Columns =
+                    std::max(4, _setupState->TemporaryParameters.Columns);
             }
             if (ImGui::InputInt("Number of layers (z, height)",
-                                &_settingsState->TemporaryParameters.Layers))
+                                &_setupState->TemporaryParameters.Layers))
             {
-                _settingsState->TemporaryParameters.Layers =
-                    std::max(4, _settingsState->TemporaryParameters.Layers);
+                _setupState->TemporaryParameters.Layers =
+                    std::max(4, _setupState->TemporaryParameters.Layers);
             }
 
             // Shown in millimetres, stored in metres
-            double gridSpacingMm = _settingsState->TemporaryParameters.GridSpacing * 1000.0;
+            double gridSpacingMm = _setupState->TemporaryParameters.GridSpacing * 1000.0;
 
             if (ImGui::InputDouble("Grid spacing [mm]", &gridSpacingMm))
             {
-                _settingsState->TemporaryParameters.GridSpacing =
+                _setupState->TemporaryParameters.GridSpacing =
                     std::max(1e-3, gridSpacingMm) / 1000.0;
             }
 
             ImGui::EndDisabled();
 
-            const auto& parameters = _settingsState->TemporaryParameters;
+            const auto& parameters = _setupState->TemporaryParameters;
 
             ImGui::Text("Plate size: %.3g x %.3g x %.3g m",
                         (parameters.Columns - 1) * parameters.GridSpacing,
@@ -334,72 +316,70 @@ namespace HeatTransfer::Visualisation
             }
 
             if (ImGui::InputDouble("Residual tolerance",
-                                   &_settingsState->TemporaryParameters.ResidualTolerance,
+                                   &_setupState->TemporaryParameters.ResidualTolerance,
                                    0.0,
                                    0.0,
                                    "%.10f"))
             {
-                _settingsState->TemporaryParameters.ResidualTolerance =
-                    std::max(1e-10, _settingsState->TemporaryParameters.ResidualTolerance);
+                _setupState->TemporaryParameters.ResidualTolerance =
+                    std::max(1e-10, _setupState->TemporaryParameters.ResidualTolerance);
             }
             if (ImGui::InputDouble("Error tolerance",
-                                   &_settingsState->TemporaryParameters.ErrorTolerance,
+                                   &_setupState->TemporaryParameters.ErrorTolerance,
                                    0.0,
                                    0.0,
                                    "%.10f"))
             {
-                _settingsState->TemporaryParameters.ErrorTolerance =
-                    std::max(1e-10, _settingsState->TemporaryParameters.ErrorTolerance);
+                _setupState->TemporaryParameters.ErrorTolerance =
+                    std::max(1e-10, _setupState->TemporaryParameters.ErrorTolerance);
             }
             if (ImGui::InputDouble("Relaxation factor",
-                                   &_settingsState->TemporaryParameters.RelaxationFactor))
+                                   &_setupState->TemporaryParameters.RelaxationFactor))
             {
-                _settingsState->TemporaryParameters.RelaxationFactor =
-                    std::clamp(_settingsState->TemporaryParameters.RelaxationFactor, 0.01, 1.99);
+                _setupState->TemporaryParameters.RelaxationFactor =
+                    std::clamp(_setupState->TemporaryParameters.RelaxationFactor, 0.01, 1.99);
             }
-            if (ImGui::InputInt("Max iterations",
-                                &_settingsState->TemporaryParameters.MaxIterations))
+            if (ImGui::InputInt("Max iterations", &_setupState->TemporaryParameters.MaxIterations))
             {
-                _settingsState->TemporaryParameters.MaxIterations =
-                    std::max(1, _settingsState->TemporaryParameters.MaxIterations);
+                _setupState->TemporaryParameters.MaxIterations =
+                    std::max(1, _setupState->TemporaryParameters.MaxIterations);
             }
             if (ImGui::Combo("Residual tracking metric",
-                             &_settingsState->ResidualTrackingMetric,
+                             &_setupState->ResidualTrackingMetric,
                              TRACKER_OPTIONS,
                              IM_ARRAYSIZE(TRACKER_OPTIONS)))
             {
-                _settingsState->TemporaryParameters.ResidualTrackingMetric =
-                    TRACKER_ARRAY[_settingsState->ResidualTrackingMetric];
+                _setupState->TemporaryParameters.ResidualTrackingMetric =
+                    TRACKER_ARRAY[_setupState->ResidualTrackingMetric];
             }
             if (ImGui::Combo("Error tracking metric",
-                             &_settingsState->ErrorTrackingMetric,
+                             &_setupState->ErrorTrackingMetric,
                              TRACKER_OPTIONS,
                              IM_ARRAYSIZE(TRACKER_OPTIONS)))
             {
-                _settingsState->TemporaryParameters.ErrorTrackingMetric =
-                    TRACKER_ARRAY[_settingsState->ErrorTrackingMetric];
+                _setupState->TemporaryParameters.ErrorTrackingMetric =
+                    TRACKER_ARRAY[_setupState->ErrorTrackingMetric];
             }
             if (ImGui::Combo("Smoother",
-                             &_settingsState->Smoother,
+                             &_setupState->Smoother,
                              SMOOTHER_OPTIONS,
                              IM_ARRAYSIZE(SMOOTHER_OPTIONS)))
             {
-                _settingsState->TemporaryParameters.Smoother =
-                    SMOOTHER_ARRAY[_settingsState->Smoother];
+                _setupState->TemporaryParameters.Smoother = SMOOTHER_ARRAY[_setupState->Smoother];
             }
 
             ImGui::SeparatorText("Transient simulation");
 
-            if (ImGui::InputDouble("Time step [s]", &_settingsState->TemporaryParameters.TimeStep))
+            if (ImGui::InputDouble("Time step [s]", &_setupState->TemporaryParameters.TimeStep))
             {
-                _settingsState->TemporaryParameters.TimeStep =
-                    std::max(1e-6, _settingsState->TemporaryParameters.TimeStep);
+                _setupState->TemporaryParameters.TimeStep =
+                    std::max(1e-6, _setupState->TemporaryParameters.TimeStep);
             }
             if (ImGui::InputInt("Number of time steps",
-                                &_settingsState->TemporaryParameters.NumberOfTimeSteps))
+                                &_setupState->TemporaryParameters.NumberOfTimeSteps))
             {
-                _settingsState->TemporaryParameters.NumberOfTimeSteps =
-                    std::max(1, _settingsState->TemporaryParameters.NumberOfTimeSteps);
+                _setupState->TemporaryParameters.NumberOfTimeSteps =
+                    std::max(1, _setupState->TemporaryParameters.NumberOfTimeSteps);
             }
 
             ImGui::Text("Simulated time: %.6g s",
@@ -409,7 +389,7 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
             {
-                _settingsState->SimulationConfig.Parameters = _settingsState->TemporaryParameters;
+                _setupState->SimulationConfig.Parameters = _setupState->TemporaryParameters;
 
                 ImGui::CloseCurrentPopup();
             }
@@ -418,13 +398,12 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("Cancel", ImVec2(-1, 0)))
             {
-                _settingsState->TemporaryParameters = _settingsState->SimulationConfig.Parameters;
-                _settingsState->Smoother =
-                    (int)_settingsState->SimulationConfig.Parameters.Smoother;
-                _settingsState->ResidualTrackingMetric =
-                    (int)_settingsState->SimulationConfig.Parameters.ResidualTrackingMetric;
-                _settingsState->ErrorTrackingMetric =
-                    (int)_settingsState->SimulationConfig.Parameters.ErrorTrackingMetric;
+                _setupState->TemporaryParameters = _setupState->SimulationConfig.Parameters;
+                _setupState->Smoother = (int)_setupState->SimulationConfig.Parameters.Smoother;
+                _setupState->ResidualTrackingMetric =
+                    (int)_setupState->SimulationConfig.Parameters.ResidualTrackingMetric;
+                _setupState->ErrorTrackingMetric =
+                    (int)_setupState->SimulationConfig.Parameters.ErrorTrackingMetric;
 
                 ImGui::CloseCurrentPopup();
             }
@@ -463,29 +442,27 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            if (ImGui::InputDouble(
-                    "Thermal conductivity [W/(m K)]",
-                    &_settingsState->TemporaryMaterialProperties.ThermalConductivity))
+            if (ImGui::InputDouble("Thermal conductivity [W/(m K)]",
+                                   &_setupState->TemporaryMaterialProperties.ThermalConductivity))
             {
-                _settingsState->TemporaryMaterialProperties.ThermalConductivity =
-                    std::max(1e-6, _settingsState->TemporaryMaterialProperties.ThermalConductivity);
+                _setupState->TemporaryMaterialProperties.ThermalConductivity =
+                    std::max(1e-6, _setupState->TemporaryMaterialProperties.ThermalConductivity);
             }
             if (ImGui::InputDouble("Density [kg/m³]",
-                                   &_settingsState->TemporaryMaterialProperties.Density))
+                                   &_setupState->TemporaryMaterialProperties.Density))
             {
-                _settingsState->TemporaryMaterialProperties.Density =
-                    std::max(1e-6, _settingsState->TemporaryMaterialProperties.Density);
+                _setupState->TemporaryMaterialProperties.Density =
+                    std::max(1e-6, _setupState->TemporaryMaterialProperties.Density);
             }
-            if (ImGui::InputDouble(
-                    "Specific heat capacity [J/(kg K)]",
-                    &_settingsState->TemporaryMaterialProperties.SpecificHeatCapacity))
+            if (ImGui::InputDouble("Specific heat capacity [J/(kg K)]",
+                                   &_setupState->TemporaryMaterialProperties.SpecificHeatCapacity))
             {
-                _settingsState->TemporaryMaterialProperties.SpecificHeatCapacity = std::max(
-                    1e-6, _settingsState->TemporaryMaterialProperties.SpecificHeatCapacity);
+                _setupState->TemporaryMaterialProperties.SpecificHeatCapacity =
+                    std::max(1e-6, _setupState->TemporaryMaterialProperties.SpecificHeatCapacity);
             }
             if (ImGui::InputDouble(
                     "Internal heat generation [W/m³]",
-                    &_settingsState->TemporaryMaterialProperties.InternalHeatGeneration))
+                    &_setupState->TemporaryMaterialProperties.InternalHeatGeneration))
             {
             }
 
@@ -493,8 +470,8 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
             {
-                _settingsState->SimulationConfig.MaterialProperties =
-                    _settingsState->TemporaryMaterialProperties;
+                _setupState->SimulationConfig.MaterialProperties =
+                    _setupState->TemporaryMaterialProperties;
 
                 ImGui::CloseCurrentPopup();
             }
@@ -503,8 +480,8 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("Cancel", ImVec2(-1, 0)))
             {
-                _settingsState->TemporaryMaterialProperties =
-                    _settingsState->SimulationConfig.MaterialProperties;
+                _setupState->TemporaryMaterialProperties =
+                    _setupState->SimulationConfig.MaterialProperties;
 
                 ImGui::CloseCurrentPopup();
             }
@@ -543,7 +520,7 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            auto& boundaryConditions = _settingsState->TemporaryBoundaryConditions;
+            auto& boundaryConditions = _setupState->TemporaryBoundaryConditions;
 
             for (std::size_t i = 0; i < Core::Faces::ALL.size(); i++)
             {
@@ -634,8 +611,8 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
             {
-                _settingsState->SimulationConfig.BoundaryConditions =
-                    _settingsState->TemporaryBoundaryConditions;
+                _setupState->SimulationConfig.BoundaryConditions =
+                    _setupState->TemporaryBoundaryConditions;
 
                 ImGui::CloseCurrentPopup();
             }
@@ -646,8 +623,8 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("Cancel", ImVec2(-1, 0)))
             {
-                _settingsState->TemporaryBoundaryConditions =
-                    _settingsState->SimulationConfig.BoundaryConditions;
+                _setupState->TemporaryBoundaryConditions =
+                    _setupState->SimulationConfig.BoundaryConditions;
 
                 ImGui::CloseCurrentPopup();
             }
@@ -688,15 +665,15 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            const bool transientOn = _settingsState->SimulationConfig.InitialConditions.has_value();
+            const bool transientOn = _setupState->SimulationConfig.InitialConditions.has_value();
 
             ImGui::BeginDisabled(!transientOn);
 
             if (ImGui::InputDouble("Initial temperature [K]",
-                                   &_settingsState->TemporaryInitialConditions.Temperature))
+                                   &_setupState->TemporaryInitialConditions.Temperature))
             {
-                _settingsState->TemporaryInitialConditions.Temperature =
-                    std::max(0.0, _settingsState->TemporaryInitialConditions.Temperature);
+                _setupState->TemporaryInitialConditions.Temperature =
+                    std::max(0.0, _setupState->TemporaryInitialConditions.Temperature);
             }
 
             ImGui::EndDisabled();
@@ -710,8 +687,8 @@ namespace HeatTransfer::Visualisation
             {
                 if (transientOn)
                 {
-                    _settingsState->SimulationConfig.InitialConditions =
-                        _settingsState->TemporaryInitialConditions;
+                    _setupState->SimulationConfig.InitialConditions =
+                        _setupState->TemporaryInitialConditions;
                 }
 
                 ImGui::CloseCurrentPopup();
@@ -722,10 +699,10 @@ namespace HeatTransfer::Visualisation
 
             if (ImGui::Button("Cancel", ImVec2(-1, 0)))
             {
-                const auto& initialConditions = _settingsState->SimulationConfig.InitialConditions;
+                const auto& initialConditions = _setupState->SimulationConfig.InitialConditions;
 
                 if (initialConditions.has_value())
-                    _settingsState->TemporaryInitialConditions = initialConditions.value();
+                    _setupState->TemporaryInitialConditions = initialConditions.value();
 
                 ImGui::CloseCurrentPopup();
             }
@@ -741,6 +718,11 @@ namespace HeatTransfer::Visualisation
         const bool isRunning = _model->IsSimulationRunning();
         const ImVec2 size(-1, 1.4f * ImGui::GetFrameHeight());
 
+        if (!isRunning)
+        {
+            Theme::PushPrimaryButton();
+        }
+
         if (ImGui::Button(isRunning ? "Cancel" : "Run", size))
         {
             if (isRunning)
@@ -748,10 +730,15 @@ namespace HeatTransfer::Visualisation
             else
             {
                 auto config = std::make_shared<HeatTransfer::SimulationRunner::SimulationConfig>(
-                    _settingsState->SimulationConfig);
+                    _setupState->SimulationConfig);
 
                 _model->UpdateModel(config);
             }
+        }
+
+        if (!isRunning)
+        {
+            Theme::PopPrimaryButton();
         }
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
@@ -784,7 +771,7 @@ namespace HeatTransfer::Visualisation
             ImGui::Indent(10.0f);
 
             ImGui::SeparatorText("Performance");
-            ImGui::Text("FPS : %.1f FPS", ImGui::GetIO().Framerate);
+            ImGui::Text("Frame rate : %.1f FPS", ImGui::GetIO().Framerate);
             ImGui::Text("Simulation duration : %.2f seconds", durationInSeconds);
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
