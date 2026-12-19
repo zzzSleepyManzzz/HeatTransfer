@@ -1,0 +1,115 @@
+#include "HeatTransfer/SimulationRunner/SurfaceSplitter.h"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <numbers>
+
+#include <tracy/Tracy.hpp>
+
+namespace HeatTransfer::SimulationRunner
+{
+    std::vector<int> SurfaceSplitter::Split(const std::vector<Core::Triangle>& triangles,
+                                            double splitAngleDegrees)
+    {
+        ZoneScoped;
+
+        const auto normals = BuildNormals(triangles);
+        const auto neighbours = BuildNeighbours(triangles);
+
+        auto surfaceIds = std::vector<int>(triangles.size(), UNASSIGNED);
+        int surfaceId = 0;
+
+        for (int firstTriangle = 0; firstTriangle < (int)triangles.size(); firstTriangle++)
+        {
+            if (surfaceIds[firstTriangle] != UNASSIGNED)
+                continue;
+
+            auto trianglesToVisit = std::vector<int>{firstTriangle};
+
+            while (!trianglesToVisit.empty())
+            {
+                const int currentTriangle = trianglesToVisit.back();
+                trianglesToVisit.pop_back();
+
+                surfaceIds[currentTriangle] = surfaceId;
+
+                for (const int neighbour : neighbours[currentTriangle])
+                {
+                    const double angleDegrees =
+                        ComputeAngleDegrees(normals[currentTriangle], normals[neighbour]);
+
+                    if (surfaceIds[neighbour] == UNASSIGNED && angleDegrees <= splitAngleDegrees)
+                        trianglesToVisit.push_back(neighbour);
+                }
+            }
+
+            surfaceId++;
+        }
+
+        return surfaceIds;
+    }
+
+    std::vector<Eigen::Vector3d>
+    SurfaceSplitter::BuildNormals(const std::vector<Core::Triangle>& triangles)
+    {
+        std::vector<Eigen::Vector3d> normals;
+        normals.reserve(triangles.size());
+
+        for (const auto& triangle : triangles)
+        {
+            const auto& [a, b, c] = triangle.Vertices;
+
+            normals.push_back((b - a).cross(c - a).normalized());
+        }
+
+        return normals;
+    }
+
+    std::vector<std::vector<int>>
+    SurfaceSplitter::BuildNeighbours(const std::vector<Core::Triangle>& triangles)
+    {
+        ZoneScoped;
+
+        auto neighbours = std::vector<std::vector<int>>(triangles.size());
+        auto edgeToTriangles = std::map<Edge, std::vector<int>>();
+
+        for (int t = 0; t < (int)triangles.size(); t++)
+        {
+            const auto& vertices = triangles[t].Vertices;
+
+            for (std::size_t v = 0; v < 3; v++)
+            {
+                auto& trianglesOnEdge =
+                    edgeToTriangles[BuildEdge(vertices[v], vertices[(v + 1) % 3])];
+
+                for (const int neighbour : trianglesOnEdge)
+                {
+                    neighbours[t].push_back(neighbour);
+                    neighbours[neighbour].push_back(t);
+                }
+
+                trianglesOnEdge.push_back(t);
+            }
+        }
+
+        return neighbours;
+    }
+
+    SurfaceSplitter::Edge SurfaceSplitter::BuildEdge(const Eigen::Vector3d& start,
+                                                     const Eigen::Vector3d& end)
+    {
+        const auto startPoint = Point{start.x(), start.y(), start.z()};
+        const auto endPoint = Point{end.x(), end.y(), end.z()};
+
+        return std::minmax(startPoint, endPoint);
+    }
+
+    double SurfaceSplitter::ComputeAngleDegrees(const Eigen::Vector3d& firstNormal,
+                                                const Eigen::Vector3d& secondNormal)
+    {
+        const double cosine = std::clamp(firstNormal.dot(secondNormal), -1.0, 1.0);
+
+        return std::acos(cosine) * 180.0 / std::numbers::pi;
+    }
+}
