@@ -31,12 +31,14 @@ namespace HeatTransfer::Tests
             Geometry(parameters, materialProperties, boundaryCondition, solidMask);
 
         const auto fixedTemperatureMask = geometry.BuildFixedTemperatureMask();
-        const auto biotNumbers = geometry.BuildBiotNumbers();
+        const auto surfaceConductance = geometry.BuildSurfaceConductance();
         const auto heatCapacity = geometry.BuildHeatCapacity();
 
-        const auto steadyState = SystemMatrix(fixedTemperatureMask, solidMask, biotNumbers);
-        const auto transient = SystemMatrix(
-            fixedTemperatureMask, solidMask, biotNumbers, geometry.BuildInverseFourierNumber());
+        const auto steadyState = SystemMatrix(fixedTemperatureMask, solidMask, surfaceConductance);
+        const auto transient = SystemMatrix(fixedTemperatureMask,
+                                            solidMask,
+                                            surfaceConductance,
+                                            geometry.BuildInverseFourierNumber());
 
         const auto& steadyStateDiagonal = steadyState.GetDiagonal();
         const auto& transientDiagonal = transient.GetDiagonal();

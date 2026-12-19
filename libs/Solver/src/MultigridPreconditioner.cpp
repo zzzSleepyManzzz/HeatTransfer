@@ -221,11 +221,8 @@ namespace HeatTransfer::Solver
 
         SystemMatrix CoarsenSystem(const SystemMatrix& fine)
         {
-            // Bi = h_coeff * h / k_coeff, and the coarse grid spacing is 2 h
-            auto biotNumbers = fine.GetBiotNumbers();
-
-            for (auto& biotNumber : biotNumbers)
-                biotNumber *= 2.0;
+            // Restricted like the residual, so it is also multiplied by 2^2 = 4
+            const Core::Tensor3d surfaceConductance = Restrict(fine.GetSurfaceConductance()) * 4.0;
 
             // 1 / Fo = pow(h, 2) / (alpha * dt), so the coarse grid multiplies it by 2^2 = 4
             const double inverseFourierNumber = fine.GetInverseFourierNumber() * 4.0;
@@ -236,8 +233,10 @@ namespace HeatTransfer::Solver
             auto coarseSolidMask =
                 CoarsenSolidMask(fine.GetSolidMask(), coarseFixedTemperatureMask.dimensions());
 
-            return SystemMatrix(
-                coarseFixedTemperatureMask, coarseSolidMask, biotNumbers, inverseFourierNumber);
+            return SystemMatrix(coarseFixedTemperatureMask,
+                                coarseSolidMask,
+                                surfaceConductance,
+                                inverseFourierNumber);
         }
     }
 

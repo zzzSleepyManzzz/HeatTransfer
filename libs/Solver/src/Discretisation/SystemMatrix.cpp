@@ -10,11 +10,11 @@ namespace HeatTransfer::Solver
 {
     SystemMatrix::SystemMatrix(Core::Tensor3d fixedTemperatureMask,
                                Core::Tensor3d solidMask,
-                               const BiotNumbers& biotNumbers,
+                               Core::Tensor3d surfaceConductance,
                                double inverseFourierNumber)
         : _fixedTemperatureMask(std::move(fixedTemperatureMask))
         , _solidMask(std::move(solidMask))
-        , _biotNumbers(biotNumbers)
+        , _surfaceConductance(std::move(surfaceConductance))
         , _inverseFourierNumber(inverseFourierNumber)
     {
         FixEmptyPoints();
@@ -108,15 +108,7 @@ namespace HeatTransfer::Solver
                     double diagonal =
                         Stencil::SumNeighbourCoefficients(_neighbourCoefficients, i, j, k);
 
-                    for (const auto face : Core::Faces::ALL)
-                    {
-                        if (!Stencil::IsOnFace(face, dimensions, i, j, k))
-                            continue;
-
-                        const double area = Stencil::FaceArea(_solidMask, i, j, k);
-
-                        diagonal += _biotNumbers[(size_t)face] * area;
-                    }
+                    diagonal += _surfaceConductance(i, j, k);
 
                     diagonal += Stencil::ControlVolume(_solidMask, i, j, k) * _inverseFourierNumber;
 
@@ -146,9 +138,9 @@ namespace HeatTransfer::Solver
         return _diagonal;
     }
 
-    const SystemMatrix::BiotNumbers& SystemMatrix::GetBiotNumbers() const
+    const Core::Tensor3d& SystemMatrix::GetSurfaceConductance() const
     {
-        return _biotNumbers;
+        return _surfaceConductance;
     }
 
     double SystemMatrix::GetInverseFourierNumber() const
