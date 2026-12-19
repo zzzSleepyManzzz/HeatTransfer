@@ -53,8 +53,9 @@ namespace HeatTransfer::Solver
 
         geometry->ApplyFixedTemperatures(*_temperatureTensor);
 
-        _system = std::make_shared<SystemMatrix>(
-            geometry->BuildFixedTemperatureMask(), *_solidMask, geometry->BuildBiotNumbers());
+        _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
+                                                 *_solidMask,
+                                                 geometry->BuildSurfaceConductance());
         _rhs = geometry->BuildSteadyStateRhs();
 
         Initialise();
@@ -98,7 +99,7 @@ namespace HeatTransfer::Solver
 
         _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
                                                  *_solidMask,
-                                                 geometry->BuildBiotNumbers(),
+                                                 geometry->BuildSurfaceConductance(),
                                                  geometry->BuildInverseFourierNumber());
 
         const auto steadyStateRhs = geometry->BuildSteadyStateRhs();
