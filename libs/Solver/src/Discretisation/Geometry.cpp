@@ -168,11 +168,49 @@ namespace HeatTransfer::Solver
         throw std::logic_error("Point does not have a fixed temperature");
     }
 
-    SystemMatrix::BiotNumbers Geometry::BuildBiotNumbers() const
+    Core::Tensor3d Geometry::BuildSurfaceConductance() const
+    {
+        // surface conductance = Bi * area for each convective face
+
+        ZoneScoped;
+
+        const Eigen::Index rows = _parameters.Rows;
+        const Eigen::Index cols = _parameters.Columns;
+        const Eigen::Index layers = _parameters.Layers;
+
+        const auto biotNumbers = BuildBiotNumbers();
+
+        auto surfaceConductance = Core::Tensor3d(rows, cols, layers);
+        surfaceConductance.setZero();
+
+#pragma omp parallel for collapse(2) schedule(guided)
+        for (Eigen::Index k = 0; k < layers; k++)
+        {
+            for (Eigen::Index j = 0; j < cols; j++)
+            {
+                for (Eigen::Index i = 0; i < rows; i++)
+                {
+                    for (const auto face : Core::Faces::ALL)
+                    {
+                        if (!Stencil::IsOnFace(face, _dimensions, i, j, k))
+                            continue;
+
+                        const double area = Stencil::FaceArea(_solidMask, i, j, k);
+
+                        surfaceConductance(i, j, k) += biotNumbers[(size_t)face] * area;
+                    }
+                }
+            }
+        }
+
+        return surfaceConductance;
+    }
+
+    Geometry::BiotNumbers Geometry::BuildBiotNumbers() const
     {
         // Bi = h_coeff * h / k_coeff for each convective face
 
-        auto biotNumbers = SystemMatrix::BiotNumbers{};
+        auto biotNumbers = BiotNumbers{};
 
         for (const auto face : Core::Faces::ALL)
         {

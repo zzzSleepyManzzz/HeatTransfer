@@ -1,8 +1,5 @@
 #pragma once
 
-#include <array>
-
-#include "HeatTransfer/Core/Faces.h"
 #include "HeatTransfer/Core/Tensor3d.h"
 
 namespace HeatTransfer::Solver
@@ -12,8 +9,6 @@ namespace HeatTransfer::Solver
     public:
         // The matrix H of the linear system H * x = b. Stores the diagonal of H and the
         // coefficients of the neighbours
-
-        using BiotNumbers = std::array<double, Core::Faces::ALL.size()>;
 
         struct NeighbourCoefficients
         {
@@ -25,14 +20,14 @@ namespace HeatTransfer::Solver
         // The inverse Fourier number is zero for steady state, i.e. an infinite time step
         SystemMatrix(Core::Tensor3d fixedTemperatureMask,
                      Core::Tensor3d solidMask,
-                     const BiotNumbers& biotNumbers,
+                     Core::Tensor3d surfaceConductance,
                      double inverseFourierNumber = 0.0);
 
         const Core::Tensor3d& GetFixedTemperatureMask() const;
         const Core::Tensor3d& GetSolidMask() const;
         const NeighbourCoefficients& GetNeighbourCoefficients() const;
         const Core::Tensor3d& GetDiagonal() const;
-        const BiotNumbers& GetBiotNumbers() const;
+        const Core::Tensor3d& GetSurfaceConductance() const;
         double GetInverseFourierNumber() const;
 
     private:
@@ -40,7 +35,7 @@ namespace HeatTransfer::Solver
         Core::Tensor3d _solidMask;
         NeighbourCoefficients _neighbourCoefficients;
         Core::Tensor3d _diagonal;
-        BiotNumbers _biotNumbers;
+        Core::Tensor3d _surfaceConductance;
         double _inverseFourierNumber;
 
         void FixEmptyPoints();

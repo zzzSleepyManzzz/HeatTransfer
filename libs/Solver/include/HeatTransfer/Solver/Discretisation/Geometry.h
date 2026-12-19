@@ -1,6 +1,9 @@
 #pragma once
 
+#include <array>
+
 #include "HeatTransfer/Core/BoundaryConditions.h"
+#include "HeatTransfer/Core/Faces.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
 #include "HeatTransfer/Core/Tensor3d.h"
@@ -18,7 +21,7 @@ namespace HeatTransfer::Solver
                  Core::Tensor3d solidMask);
 
         Core::Tensor3d BuildFixedTemperatureMask() const;
-        SystemMatrix::BiotNumbers BuildBiotNumbers() const;
+        Core::Tensor3d BuildSurfaceConductance() const;
         double BuildInverseFourierNumber() const;
         Core::Tensor3d BuildSteadyStateRhs() const;
         Core::Tensor3d BuildHeatCapacity() const;
@@ -26,6 +29,8 @@ namespace HeatTransfer::Solver
         void ApplyFixedTemperatures(Core::Tensor3d& temperature) const;
 
     private:
+        using BiotNumbers = std::array<double, Core::Faces::ALL.size()>;
+
         Core::SimulationParameters _parameters;
         Core::MaterialProperties _materialProperties;
         Core::BoundaryConditions _boundaryConditions;
@@ -42,5 +47,7 @@ namespace HeatTransfer::Solver
         bool IsOnFixedFace(Core::Face face, Eigen::Index i, Eigen::Index j, Eigen::Index k) const;
 
         double FixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const;
+
+        BiotNumbers BuildBiotNumbers() const;
     };
 }
