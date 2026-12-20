@@ -1,10 +1,12 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "HeatTransfer/Core/Face.h"
 #include "HeatTransfer/Core/FaceBoundaryCondition.h"
 #include "HeatTransfer/Core/LetterPatch.h"
+#include "HeatTransfer/Core/SurfaceBoundaryConditions.h"
 
 namespace HeatTransfer::Core
 {
@@ -17,6 +19,7 @@ namespace HeatTransfer::Core
         FaceBoundaryCondition Front;
         FaceBoundaryCondition Back;
         std::vector<LetterPatch> Letters;
+        std::optional<SurfaceBoundaryConditions> PartSurfaces;
 
         bool IsWellPosed() const;
 

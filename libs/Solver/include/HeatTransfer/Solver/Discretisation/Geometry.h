@@ -1,13 +1,17 @@
 #pragma once
 
 #include <array>
+#include <optional>
+#include <vector>
 
 #include "HeatTransfer/Core/BoundaryConditions.h"
 #include "HeatTransfer/Core/Faces.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
 #include "HeatTransfer/Core/Tensor3d.h"
+#include "HeatTransfer/Core/Triangle.h"
 
+#include "HeatTransfer/Solver/Discretisation/SurfaceTerms.h"
 #include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
 
 namespace HeatTransfer::Solver
@@ -18,7 +22,8 @@ namespace HeatTransfer::Solver
         Geometry(const Core::SimulationParameters& parameters,
                  const Core::MaterialProperties& materialProperties,
                  const Core::BoundaryConditions& boundaryConditions,
-                 Core::Tensor3d solidMask);
+                 Core::Tensor3d solidMask,
+                 const std::optional<std::vector<Core::Triangle>>& partGeometry = std::nullopt);
 
         Core::Tensor3d BuildFixedTemperatureMask() const;
         Core::Tensor3d BuildSurfaceConductance() const;
@@ -36,6 +41,7 @@ namespace HeatTransfer::Solver
         Core::BoundaryConditions _boundaryConditions;
         Core::Tensor3d::Dimensions _dimensions;
         Core::Tensor3d _solidMask;
+        std::optional<SurfaceTerms> _surfaceTerms;
 
         bool HasFixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const;
 

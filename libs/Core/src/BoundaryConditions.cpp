@@ -58,6 +58,17 @@ namespace HeatTransfer::Core
     {
         // Must have at least one face that is not a heat flux boundary
 
+        if (PartSurfaces.has_value())
+        {
+            for (const auto& surface : PartSurfaces.value().Surfaces)
+            {
+                if (surface.Type != BoundaryType::HEAT_FLUX)
+                    return true;
+            }
+
+            return false;
+        }
+
         for (const auto face : Faces::ALL)
         {
             if (GetFace(face).Type != BoundaryType::HEAT_FLUX)

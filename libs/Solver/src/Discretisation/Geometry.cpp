@@ -7,13 +7,15 @@
 
 #include "HeatTransfer/Core/Glyph.h"
 #include "HeatTransfer/Solver/Discretisation/Stencil.h"
+#include "HeatTransfer/Solver/Discretisation/SurfaceMapper.h"
 
 namespace HeatTransfer::Solver
 {
     Geometry::Geometry(const Core::SimulationParameters& parameters,
                        const Core::MaterialProperties& materialProperties,
                        const Core::BoundaryConditions& boundaryConditions,
-                       Core::Tensor3d solidMask)
+                       Core::Tensor3d solidMask,
+                       const std::optional<std::vector<Core::Triangle>>& partGeometry)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
         , _boundaryConditions(boundaryConditions)
@@ -27,6 +29,18 @@ namespace HeatTransfer::Solver
             _solidMask.dimension(1) != parameters.Columns - 1 ||
             _solidMask.dimension(2) != parameters.Layers - 1)
             throw std::invalid_argument("Solid mask needs one cell fewer than grid points");
+
+        if (_boundaryConditions.PartSurfaces.has_value())
+        {
+            if (!partGeometry.has_value())
+                throw std::invalid_argument("Part surfaces need a part");
+
+            _surfaceTerms = SurfaceMapper::Map(partGeometry.value(),
+                                               _boundaryConditions.PartSurfaces.value(),
+                                               _solidMask,
+                                               _parameters,
+                                               _materialProperties);
+        }
     }
 
     Core::Tensor3d Geometry::BuildFixedTemperatureMask() const
@@ -58,6 +72,9 @@ namespace HeatTransfer::Solver
 
     bool Geometry::HasFixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const
     {
+        if (_surfaceTerms.has_value())
+            return _surfaceTerms.value().FixedTemperatureMask(i, j, k) == 1.0;
+
         for (const auto& letter : _boundaryConditions.Letters)
         {
             if (IsInsideLetter(letter, i, j, k))
@@ -153,6 +170,9 @@ namespace HeatTransfer::Solver
 
     double Geometry::FixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const
     {
+        if (_surfaceTerms.has_value())
+            return _surfaceTerms.value().FixedTemperatures(i, j, k);
+
         for (const auto& letter : _boundaryConditions.Letters)
         {
             if (IsInsideLetter(letter, i, j, k))
@@ -173,6 +193,9 @@ namespace HeatTransfer::Solver
         // surface conductance = Bi * area for each convective face
 
         ZoneScoped;
+
+        if (_surfaceTerms.has_value())
+            return _surfaceTerms.value().Conductance;
 
         const Eigen::Index rows = _parameters.Rows;
         const Eigen::Index cols = _parameters.Columns;
@@ -283,6 +306,13 @@ namespace HeatTransfer::Solver
                     double heatGenerationTerm = w * pow(h_coeff, 2) * q_g / k_coeff;
 
                     b += heatGenerationTerm;
+
+                    if (_surfaceTerms.has_value())
+                    {
+                        b += _surfaceTerms.value().HeatInput(i, j, k);
+                        rhs(i, j, k) = b / Stencil::SCALE;
+                        continue;
+                    }
 
                     for (const auto face : Core::Faces::ALL)
                     {
