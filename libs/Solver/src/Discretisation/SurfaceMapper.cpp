@@ -30,12 +30,13 @@ namespace HeatTransfer::Solver
         const double h = parameters.GridSpacing;
         const double k_coeff = materialProperties.ThermalConductivity;
 
-        auto dimensions = solidMask.dimensions();
+        auto zeros = Core::Tensor3d(parameters.Rows, parameters.Columns, parameters.Layers);
+        zeros.setZero();
 
-        auto surfaceTerms = SurfaceTerms{.Conductance = Core::Tensor3d(dimensions),
-                                         .HeatInput = Core::Tensor3d(dimensions),
-                                         .FixedTemperatureMask = Core::Tensor3d(dimensions),
-                                         .FixedTemperatures = Core::Tensor3d(dimensions)};
+        auto surfaceTerms = SurfaceTerms{.Conductance = zeros,
+                                         .HeatInput = zeros,
+                                         .FixedTemperatureMask = zeros,
+                                         .FixedTemperatures = zeros};
 
         for (std::size_t t = 0; t < triangles.size(); t++)
         {

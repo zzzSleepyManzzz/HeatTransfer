@@ -9,6 +9,7 @@ add_executable(unit_tests
     unit/StlReader_Test.cpp
     unit/Voxeliser_Test.cpp
     unit/SurfaceSplitter_Test.cpp
+    unit/SurfaceMapper_Test.cpp
 )
 
 target_link_libraries(unit_tests
@@ -27,6 +28,7 @@ add_executable(integration_tests
     integration/RedBlackSOR_Test.cpp
     integration/SolverRelativePerformance_Test.cpp
     integration/TransientSimulation_Test.cpp
+    integration/SurfaceBoundaryConditions_Test.cpp
 )
 
 target_link_libraries(integration_tests
