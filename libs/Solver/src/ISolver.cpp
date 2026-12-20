@@ -49,7 +49,7 @@ namespace HeatTransfer::Solver
         _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
         const auto geometry = std::make_shared<Geometry>(
-            _parameters, _materialProperties, _boundaryCondition, *_solidMask);
+            _parameters, _materialProperties, _boundaryCondition, *_solidMask, _partGeometry);
 
         geometry->ApplyFixedTemperatures(*_temperatureTensor);
 
@@ -93,7 +93,7 @@ namespace HeatTransfer::Solver
         _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
         const auto geometry = std::make_shared<Geometry>(
-            _parameters, _materialProperties, _boundaryCondition, *_solidMask);
+            _parameters, _materialProperties, _boundaryCondition, *_solidMask, _partGeometry);
 
         geometry->ApplyFixedTemperatures(*_temperatureTensor);
 
