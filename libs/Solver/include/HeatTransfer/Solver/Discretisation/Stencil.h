@@ -74,11 +74,10 @@ namespace HeatTransfer::Solver
                                     Eigen::Index j,
                                     Eigen::Index k);
 
-        static void ZeroFixedCells(Core::Tensor3d& matrix,
-                                   const Core::Tensor3d& fixedTemperatureMask);
-
-    private:
         static double
         GetCell(const Core::Tensor3d& solidMask, Eigen::Index i, Eigen::Index j, Eigen::Index k);
+
+        static void ZeroFixedCells(Core::Tensor3d& matrix,
+                                   const Core::Tensor3d& fixedTemperatureMask);
     };
 }

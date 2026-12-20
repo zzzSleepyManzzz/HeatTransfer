@@ -1,5 +1,6 @@
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -60,6 +61,8 @@ namespace HeatTransfer::Solver
             }
         }
 
+        RemoveFloatingPieces(solidMask);
+
         return solidMask;
     }
 
@@ -101,6 +104,88 @@ namespace HeatTransfer::Solver
         }
 
         return faces;
+    }
+
+    void Voxeliser::RemoveFloatingPieces(Core::Tensor3d& solidMask)
+    {
+        ZoneScoped;
+
+        const auto pieces = FindPieces(solidMask);
+        std::size_t largestPieceSize = 0;
+
+        for (const auto& piece : pieces)
+        {
+            largestPieceSize = std::max(largestPieceSize, piece.size());
+        }
+
+        for (const auto& piece : pieces)
+        {
+            const double fraction = (double)piece.size() / (double)largestPieceSize;
+
+            if (piece.size() >= MAX_FLOATING_CELLS || fraction >= MAX_FLOATING_FRACTION)
+                continue;
+
+            for (const auto& cell : piece)
+            {
+                solidMask(cell) = 0.0;
+            }
+        }
+    }
+
+    std::vector<std::vector<Voxeliser::Cell>> Voxeliser::FindPieces(const Core::Tensor3d& solidMask)
+    {
+        auto unvisitedCells = solidMask;
+        std::vector<std::vector<Cell>> pieces;
+
+        for (Eigen::Index k = 0; k < solidMask.dimension(2); k++)
+        {
+            for (Eigen::Index j = 0; j < solidMask.dimension(1); j++)
+            {
+                for (Eigen::Index i = 0; i < solidMask.dimension(0); i++)
+                {
+                    if (unvisitedCells(i, j, k) == 1.0)
+                        pieces.push_back(FindConnectedCells(unvisitedCells, {i, j, k}));
+                }
+            }
+        }
+
+        return pieces;
+    }
+
+    std::vector<Voxeliser::Cell> Voxeliser::FindConnectedCells(Core::Tensor3d& unvisitedCells,
+                                                               const Cell& firstCell)
+    {
+        std::vector<Cell> connectedCells;
+        std::vector<Cell> cellsToVisit = {firstCell};
+
+        unvisitedCells(firstCell) = 0.0;
+
+        while (!cellsToVisit.empty())
+        {
+            const auto currentCell = cellsToVisit.back();
+            cellsToVisit.pop_back();
+
+            connectedCells.push_back(currentCell);
+
+            const auto [currentI, currentJ, currentK] = currentCell;
+
+            for (Eigen::Index k = currentK - 1; k <= currentK + 1; k++)
+            {
+                for (Eigen::Index j = currentJ - 1; j <= currentJ + 1; j++)
+                {
+                    for (Eigen::Index i = currentI - 1; i <= currentI + 1; i++)
+                    {
+                        if (Stencil::GetCell(unvisitedCells, i, j, k) == 0.0)
+                            continue;
+
+                        unvisitedCells(i, j, k) = 0.0;
+                        cellsToVisit.push_back({i, j, k});
+                    }
+                }
+            }
+        }
+
+        return connectedCells;
     }
 
     Core::Tensor3d Voxeliser::BuildFullMask(const Core::SimulationParameters& parameters)
