@@ -285,14 +285,7 @@ namespace HeatTransfer::Visualisation
             return;
 
         // About 5 ticks with a step of 1, 2 or 5 times a power of ten
-        const double rawStep = lengthMm / 5.0;
-        const double magnitude = std::pow(10.0, std::floor(std::log10(rawStep)));
-        const double normalised = rawStep / magnitude;
-        const double step = (normalised < 1.5   ? 1.0
-                             : normalised < 3.5 ? 2.0
-                             : normalised < 7.5 ? 5.0
-                                                : 10.0) *
-                            magnitude;
+        const double step = ComputeTickStep(lengthMm / 5.0);
 
         std::vector<double> positions;
         std::vector<std::string> labels;
@@ -310,6 +303,18 @@ namespace HeatTransfer::Visualisation
 
         ImPlot3D::SetupAxisTicks(
             axis, positions.data(), (int)positions.size(), labelPointers.data());
+    }
+
+    double PlotsPanel::ComputeTickStep(double rawStep)
+    {
+        const double magnitude = std::pow(10.0, std::floor(std::log10(rawStep)));
+        const double normalised = rawStep / magnitude;
+
+        return (normalised < 1.5   ? 1.0
+                : normalised < 3.5 ? 2.0
+                : normalised < 7.5 ? 5.0
+                                   : 10.0) *
+               magnitude;
     }
 
     void PlotsPanel::PlotMesh(const char* label, VolumeMesh& mesh, bool showLines)
@@ -373,6 +378,8 @@ namespace HeatTransfer::Visualisation
 
         // Print history button
 
+        ImGui::SameLine();
+
         if (ImGui::Button(isResidual ? "Print residual history" : "Print error history"))
         {
             _logger->AddSpace();
@@ -423,6 +430,7 @@ namespace HeatTransfer::Visualisation
         if (ImPlot::BeginPlot(title.c_str(), ImVec2(-1, -1)))
         {
             ImPlot::SetupAxes("Iterations", metricLabel);
+            SetupIterationAxisTicks(iterations);
 
             if (state.ResetZoom)
             {
@@ -447,6 +455,22 @@ namespace HeatTransfer::Visualisation
 
             ImPlot::EndPlot();
         }
+    }
+
+    void PlotsPanel::SetupIterationAxisTicks(const PlotSeries& iterations)
+    {
+        const double step =
+            ComputeTickStep(std::max(1.0, (iterations.Max - iterations.Min) / 10.0));
+
+        std::vector<double> positions;
+
+        for (double tick = std::ceil(iterations.Min / step) * step; tick <= iterations.Max;
+             tick += step)
+        {
+            positions.push_back(tick);
+        }
+
+        ImPlot::SetupAxisTicks(ImAxis_X1, positions.data(), (int)positions.size());
     }
 
     void PlotsPanel::PlotConvergenceLine(const char* label,

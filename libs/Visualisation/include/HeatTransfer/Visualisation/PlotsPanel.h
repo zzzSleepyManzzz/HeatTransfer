@@ -68,8 +68,10 @@ namespace HeatTransfer::Visualisation
         void CreateVolumeView(PlotField field);
         void CreateTimeStepSlider();
         static void SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing);
+        static double ComputeTickStep(double rawStep);
         void CreateConvergencePlots(ConvergencePlotsState& state);
         void CreateConvergencePlot(const ConvergencePlotsState& state);
+        static void SetupIterationAxisTicks(const PlotSeries& iterations);
         static void PlotConvergenceLine(const char* label,
                                         const PlotSeries& iterations,
                                         const PlotSeries& series);
