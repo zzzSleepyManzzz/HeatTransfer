@@ -42,6 +42,8 @@ namespace HeatTransfer::Visualisation
             "Greys",
         };
 
+        static constexpr const char* CONVERGENCE_METRIC_OPTIONS[2] = {"Error", "Residual"};
+
         static constexpr const char* PLANE_LABELS[3] = {"X slice", "Y slice", "Z slice"};
 
         static constexpr const char* FACE_LABELS[6] = {
@@ -57,8 +59,7 @@ namespace HeatTransfer::Visualisation
         std::shared_ptr<VolumeMeshCache> _temperatureVolumeMeshCache;
         std::shared_ptr<VolumeMeshCache> _residualVolumeMeshCache;
 
-        std::shared_ptr<ConvergencePlotsState> _errorConvergencePlotsState;
-        std::shared_ptr<ConvergencePlotsState> _residualConvergencePlotsState;
+        std::shared_ptr<ConvergencePlotsState> _convergencePlotsState;
 
         void ResetViewsIfNeeded();
         void ShowPlotsWindow();

@@ -20,8 +20,7 @@ namespace HeatTransfer::Visualisation
         , _volumeViewState(std::make_shared<VolumeViewState>())
         , _temperatureVolumeMeshCache(std::make_shared<VolumeMeshCache>())
         , _residualVolumeMeshCache(std::make_shared<VolumeMeshCache>())
-        , _errorConvergencePlotsState(std::make_shared<ConvergencePlotsState>())
-        , _residualConvergencePlotsState(std::make_shared<ConvergencePlotsState>(
+        , _convergencePlotsState(std::make_shared<ConvergencePlotsState>(
               ConvergencePlotsState{.Metric = ConvergenceMetric::RESIDUAL}))
     {
     }
@@ -42,8 +41,7 @@ namespace HeatTransfer::Visualisation
 
         _shownRenderFrameData = data;
 
-        _errorConvergencePlotsState->ResetZoom = true;
-        _residualConvergencePlotsState->ResetZoom = true;
+        _convergencePlotsState->ResetZoom = true;
 
         const auto config = _model->GetSimulationConfig();
 
@@ -92,16 +90,9 @@ namespace HeatTransfer::Visualisation
                     ImGui::EndTabItem();
                 }
 
-                if (ImGui::BeginTabItem("Error convergence"))
+                if (ImGui::BeginTabItem("Convergence"))
                 {
-                    CreateConvergencePlots(*_errorConvergencePlotsState);
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Residual convergence"))
-                {
-                    CreateConvergencePlots(*_residualConvergencePlotsState);
+                    CreateConvergencePlots(*_convergencePlotsState);
 
                     ImGui::EndTabItem();
                 }
@@ -352,19 +343,33 @@ namespace HeatTransfer::Visualisation
 
         auto plotData = _model->GetRenderFrameData();
 
-        const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
-
-        const auto& iterations = plotData->GetIterations().Values;
-        const auto& maxValues = plotData->GetConvergence(state.Metric, MAX).Values;
-        const auto& meanValues = plotData->GetConvergence(state.Metric, MEAN).Values;
-        const auto& rmsValues = plotData->GetConvergence(state.Metric, RMS).Values;
-
         // Reset zoom
 
         if (ImGui::Button("Reset zoom"))
         {
             state.ResetZoom = true;
         }
+
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
+
+        int metric = (int)state.Metric;
+
+        if (ImGui::Combo("Metric",
+                         &metric,
+                         CONVERGENCE_METRIC_OPTIONS,
+                         IM_ARRAYSIZE(CONVERGENCE_METRIC_OPTIONS)))
+        {
+            state.Metric = (ConvergenceMetric)metric;
+            state.ResetZoom = true;
+        }
+
+        const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
+
+        const auto& iterations = plotData->GetIterations().Values;
+        const auto& maxValues = plotData->GetConvergence(state.Metric, MAX).Values;
+        const auto& meanValues = plotData->GetConvergence(state.Metric, MEAN).Values;
+        const auto& rmsValues = plotData->GetConvergence(state.Metric, RMS).Values;
 
         // Print history button
 
