@@ -12,8 +12,11 @@
 
 namespace HeatTransfer::Visualisation
 {
-    PlotsPanel::PlotsPanel(std::shared_ptr<ConsoleLogger> logger)
+    PlotsPanel::PlotsPanel(std::shared_ptr<ConsoleLogger> logger,
+                           std::shared_ptr<SetupState> setupState)
         : IPanel(logger)
+        , _setupState(setupState)
+        , _partTab(std::make_shared<PartTab>(logger, setupState))
         , _volumeViewState(std::make_shared<VolumeViewState>())
         , _temperatureVolumeMeshCache(std::make_shared<VolumeMeshCache>())
         , _residualVolumeMeshCache(std::make_shared<VolumeMeshCache>())
@@ -75,6 +78,16 @@ namespace HeatTransfer::Visualisation
             ImGui::Dummy(ImVec2(0.0f, 10.0f));
             if (ImGui::BeginTabBar("Plot Tabs"))
             {
+                const auto partTabFlags = _setupState->PartChanged ? ImGuiTabItemFlags_SetSelected
+                                                                   : ImGuiTabItemFlags_None;
+
+                if (ImGui::BeginTabItem("Part", nullptr, partTabFlags))
+                {
+                    _partTab->Render();
+
+                    ImGui::EndTabItem();
+                }
+
                 if (ImGui::BeginTabItem("3D Temperature"))
                 {
                     CreateVolumeView(PlotField::TEMPERATURE);
@@ -190,7 +203,6 @@ namespace HeatTransfer::Visualisation
         const double xMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::X) - 1);
         const double yMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Y) - 1);
         const double zMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Z) - 1);
-        const double longest = std::max({xMax, yMax, zMax});
 
         ImPlot3D::PushColormap(colorMap);
         ImPlot3D::PushStyleVar(ImPlot3DStyleVar_ViewScaleFactor, state.ViewScale);
@@ -201,45 +213,9 @@ namespace HeatTransfer::Visualisation
                                 ImVec2(plotWindowWidth * 0.93, -1),
                                 ImPlot3DFlags_NoPan | ImPlot3DFlags_NoZoom))
         {
-            ImPlot3D::SetupAxes("Length [mm]", "Width [mm]", "Height [mm]");
-            SetupLengthAxisTicks(ImAxis3D_X, xMax, GetGridSpacing());
-            SetupLengthAxisTicks(ImAxis3D_Y, yMax, GetGridSpacing());
-            SetupLengthAxisTicks(ImAxis3D_Z, zMax, GetGridSpacing());
-
-            const auto cond = state.ResetZoom ? ImPlot3DCond_Always : ImPlot3DCond_Once;
-
-            ImPlot3D::SetupAxesLimits(0.0, xMax, 0.0, yMax, 0.0, zMax, cond);
-            ImPlot3D::SetupBoxRotation(30, -45, true, cond);
-
-            ImPlot3D::SetupBoxScale(xMax / longest, yMax / longest, zMax / longest);
+            SetupVolumeAxes(xMax, yMax, zMax, GetGridSpacing(), state.ResetZoom);
 
             state.ResetZoom = false;
-
-            ImPlot3DSpec spec;
-            spec.FillAlpha = 1.0f;
-            spec.LineColor = ImVec4(0.0f, 0.0f, 0.0f, 0.3f);
-            spec.Marker = ImPlot3DMarker_None;
-            spec.Flags = ImPlot3DMeshFlags_NoLegend;
-
-            if (!state.ShowLines)
-                spec.Flags |= ImPlot3DMeshFlags_NoLines;
-
-            auto plotMesh = [&](const char* label, VolumeMesh& mesh)
-            {
-                if (mesh.IsEmpty())
-                    return;
-
-                spec.FillColors = mesh.GetColours().data();
-
-                ImPlot3D::PlotMesh(label,
-                                   mesh.GetXs().data(),
-                                   mesh.GetYs().data(),
-                                   mesh.GetZs().data(),
-                                   mesh.GetIndices().data(),
-                                   (int)mesh.GetXs().size(),
-                                   (int)mesh.GetIndices().size(),
-                                   spec);
-            };
 
             // Back-face culling. ImPlot3D has no depth buffer, it draws triangles sorted by the
             // depth of their centre, which gets the order wrong where a hidden face meets a
@@ -264,13 +240,14 @@ namespace HeatTransfer::Visualisation
                 const bool facesCamera = (rotation * outwardNormals[i]).z > 0.0;
 
                 if (facesCamera)
-                    plotMesh(FACE_LABELS[i], faceMeshes[i]);
+                    PlotMesh(FACE_LABELS[i], faceMeshes[i], state.ShowLines);
             }
 
             auto partMesh = meshCache.GetPartMesh().BuildFrontFaces(rotation);
-            plotMesh("##Part", partMesh);
+            PlotMesh("##Part", partMesh, state.ShowLines);
 
-            plotMesh("##Slices", meshCache.GetSliceMesh()); // Empty when outer faces are shown
+            // Empty when outer faces are shown
+            PlotMesh("##Slices", meshCache.GetSliceMesh(), state.ShowLines);
 
             ImPlot3D::EndPlot();
         }
@@ -314,6 +291,23 @@ namespace HeatTransfer::Visualisation
                     data->GetTimeStep() * _model->GetSimulationConfig()->Parameters.TimeStep);
     }
 
+    void PlotsPanel::SetupVolumeAxes(
+        double xMax, double yMax, double zMax, double gridSpacing, bool resetZoom)
+    {
+        const double longest = std::max({xMax, yMax, zMax});
+
+        ImPlot3D::SetupAxes("Length [mm]", "Width [mm]", "Height [mm]");
+        SetupLengthAxisTicks(ImAxis3D_X, xMax, gridSpacing);
+        SetupLengthAxisTicks(ImAxis3D_Y, yMax, gridSpacing);
+        SetupLengthAxisTicks(ImAxis3D_Z, zMax, gridSpacing);
+
+        ImPlot3D::SetupAxesLimits(0.0, xMax, 0.0, yMax, 0.0, zMax, ImPlot3DCond_Always);
+        ImPlot3D::SetupBoxRotation(
+            30, -45, true, resetZoom ? ImPlot3DCond_Always : ImPlot3DCond_Once);
+
+        ImPlot3D::SetupBoxScale(xMax / longest, yMax / longest, zMax / longest);
+    }
+
     void PlotsPanel::SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing)
     {
         // Ticks at round millimetre values on an axis whose coordinates are grid points
@@ -349,6 +343,31 @@ namespace HeatTransfer::Visualisation
 
         ImPlot3D::SetupAxisTicks(
             axis, positions.data(), (int)positions.size(), labelPointers.data());
+    }
+
+    void PlotsPanel::PlotMesh(const char* label, VolumeMesh& mesh, bool showLines)
+    {
+        if (mesh.IsEmpty())
+            return;
+
+        ImPlot3DSpec spec;
+        spec.FillAlpha = 1.0f;
+        spec.FillColors = mesh.GetColours().data();
+        spec.LineColor = ImVec4(0.0f, 0.0f, 0.0f, 0.3f);
+        spec.Marker = ImPlot3DMarker_None;
+        spec.Flags = ImPlot3DMeshFlags_NoLegend;
+
+        if (!showLines)
+            spec.Flags |= ImPlot3DMeshFlags_NoLines;
+
+        ImPlot3D::PlotMesh(label,
+                           mesh.GetXs().data(),
+                           mesh.GetYs().data(),
+                           mesh.GetZs().data(),
+                           mesh.GetIndices().data(),
+                           (int)mesh.GetXs().size(),
+                           (int)mesh.GetIndices().size(),
+                           spec);
     }
 
     double PlotsPanel::GetGridSpacing()

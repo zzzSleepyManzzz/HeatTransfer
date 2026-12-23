@@ -1,10 +1,12 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #include <imgui.h>
 #include <implot3d.h>
 
+#include "HeatTransfer/Core/SimulationParameters.h"
 #include "HeatTransfer/Core/Tensor3d.h"
 #include "HeatTransfer/Core/Triangle.h"
 
@@ -24,11 +26,17 @@ namespace HeatTransfer::Visualisation
                      double valueMin,
                      double valueMax,
                      int colormap);
+        void AddPartSurfaces(const std::vector<Core::Triangle>& partGeometry,
+                             const Core::SimulationParameters& parameters,
+                             const std::vector<ImU32>& triangleColours);
 
         VolumeMesh BuildFrontFaces(const ImPlot3DQuat& rotation) const;
 
         void Clear();
         bool IsEmpty() const;
+
+        static double ComputeMaxEdge(const std::vector<Core::Triangle>& partGeometry,
+                                     double gridSpacing);
 
         const std::vector<double>& GetXs() const;
         const std::vector<double>& GetYs() const;
@@ -54,9 +62,13 @@ namespace HeatTransfer::Visualisation
                      double valueMax,
                      int colormap);
 
+        void AddTriangles(const std::vector<Core::Triangle>& partGeometry,
+                          double gridSpacing,
+                          const Eigen::Vector3d& gridMax,
+                          const std::function<ImU32(std::size_t triangle,
+                                                    const Eigen::Vector3d& point)>& getColour);
+
         static double ComputeSignedVolume(const std::vector<Core::Triangle>& partGeometry);
-        static double ComputeMaxEdge(const std::vector<Core::Triangle>& partGeometry,
-                                     double gridSpacing);
         static int CountSegments(const Eigen::Vector3d& a,
                                  const Eigen::Vector3d& b,
                                  const Eigen::Vector3d& c,

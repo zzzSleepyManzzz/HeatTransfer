@@ -7,6 +7,7 @@ FetchContent_Declare(implot3d
 FetchContent_MakeAvailable(implot3d)
 
 add_library(Visualisation
+    src/ConditionEditor.cpp
     src/ConsoleLogger.cpp
     src/Renderer.cpp
     src/RendererModel.cpp
@@ -19,6 +20,9 @@ add_library(Visualisation
     src/IPanel.cpp
     src/SidePanel.cpp
     src/PlotsPanel.cpp
+    src/PartData.cpp
+    src/PartTab.cpp
+    src/SurfaceConditions.cpp
     src/ConsolePanel.cpp
     src/Theme.cpp
 

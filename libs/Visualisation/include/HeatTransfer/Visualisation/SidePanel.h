@@ -14,7 +14,7 @@ namespace HeatTransfer::Visualisation
     class SidePanel : public IPanel
     {
     public:
-        SidePanel(std::shared_ptr<ConsoleLogger> logger);
+        SidePanel(std::shared_ptr<ConsoleLogger> logger, std::shared_ptr<SetupState> setupState);
         void Render(std::shared_ptr<RendererModel> model) override;
 
     private:
@@ -36,14 +36,6 @@ namespace HeatTransfer::Visualisation
             HeatTransfer::Core::TrackingMetric::MEAN,
             HeatTransfer::Core::TrackingMetric::RMS};
 
-        static constexpr const char* FACE_NAMES[6] = {
-            "Left face", "Right face", "Top face", "Bottom face", "Front face", "Back face"};
-
-        static constexpr const char* BOUNDARY_TYPE_OPTIONS[3] = {
-            "Fixed temperature", "Heat flux", "Convection"};
-
-        static constexpr const char* LETTER_NAMES[2] = {"H", "T"};
-
         static constexpr const char* UNIT_OPTIONS[3] = {"Millimetres", "Inches", "Metres"};
 
         static constexpr double METRES_PER_UNIT[3] = {1e-3, 0.0254, 1.0};
@@ -56,12 +48,10 @@ namespace HeatTransfer::Visualisation
 
         void AddProgress();
         void AddSetup();
-        void AddPartGeometryButton();
+        void AddImportPartButton();
         bool ImportPart();
         void AddParametersButton();
         void AddMaterialPropertiesButton();
-        void AddBoundaryConditionsButton();
-        void AddInitialConditionsButton();
         void AddRunButton();
 
         void AddStatistics();
