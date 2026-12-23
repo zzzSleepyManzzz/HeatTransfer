@@ -119,25 +119,57 @@ namespace HeatTransfer::Visualisation
                                       (double)field.dimension(0) - 1,
                                       (double)field.dimension(2) - 1);
 
-        const bool isInsideOut = ComputeSignedVolume(partGeometry) < 0.0;
-        const double maxEdge = ComputeMaxEdge(partGeometry, gridSpacing);
         const double range = valueMax > valueMin ? valueMax - valueMin : 1.0;
 
-        auto addCorner = [&](const Eigen::Vector3d& point)
+        auto getColour = [&](std::size_t, const Eigen::Vector3d& point)
         {
             const double value = SampleField(field, pointMask, point);
             const auto normalisedValue = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
 
-            _indices.push_back((unsigned int)_xs.size());
-            _xs.push_back(point.x());
-            _ys.push_back(point.y());
-            _zs.push_back(point.z());
-            _colours.push_back(
-                ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(normalisedValue, colormap)));
+            return ImGui::ColorConvertFloat4ToU32(
+                ImPlot::SampleColormap(normalisedValue, colormap));
         };
 
-        for (const auto& triangle : partGeometry)
+        AddTriangles(partGeometry, gridSpacing, gridMax, getColour);
+    }
+
+    void VolumeMesh::AddPartSurfaces(const std::vector<Core::Triangle>& partGeometry,
+                                     const Core::SimulationParameters& parameters,
+                                     const std::vector<ImU32>& triangleColours)
+    {
+        ZoneScoped;
+
+        const Eigen::Vector3d gridMax(
+            parameters.Columns - 1, parameters.Rows - 1, parameters.Layers - 1);
+
+        auto getColour = [&](std::size_t triangle, const Eigen::Vector3d&)
+        { return triangleColours[triangle]; };
+
+        AddTriangles(partGeometry, parameters.GridSpacing, gridMax, getColour);
+    }
+
+    void VolumeMesh::AddTriangles(
+        const std::vector<Core::Triangle>& partGeometry,
+        double gridSpacing,
+        const Eigen::Vector3d& gridMax,
+        const std::function<ImU32(std::size_t triangle, const Eigen::Vector3d& point)>& getColour)
+    {
+        const bool isInsideOut = ComputeSignedVolume(partGeometry) < 0.0;
+        const double maxEdge = ComputeMaxEdge(partGeometry, gridSpacing);
+
+        for (std::size_t t = 0; t < partGeometry.size(); t++)
         {
+            const auto& triangle = partGeometry[t];
+
+            auto addCorner = [&](const Eigen::Vector3d& point)
+            {
+                _indices.push_back((unsigned int)_xs.size());
+                _xs.push_back(point.x());
+                _ys.push_back(point.y());
+                _zs.push_back(point.z());
+                _colours.push_back(getColour(t, point));
+            };
+
             const Eigen::Vector3d a = (triangle.Vertices[0] / gridSpacing).cwiseMin(gridMax);
             Eigen::Vector3d b = (triangle.Vertices[1] / gridSpacing).cwiseMin(gridMax);
             Eigen::Vector3d c = (triangle.Vertices[2] / gridSpacing).cwiseMin(gridMax);

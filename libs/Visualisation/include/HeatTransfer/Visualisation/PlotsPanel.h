@@ -5,6 +5,8 @@
 
 #include "HeatTransfer/Visualisation/ConvergencePlotsState.h"
 #include "HeatTransfer/Visualisation/IPanel.h"
+#include "HeatTransfer/Visualisation/PartTab.h"
+#include "HeatTransfer/Visualisation/SetupState.h"
 #include "HeatTransfer/Visualisation/SliceData.h"
 #include "HeatTransfer/Visualisation/SliceState.h"
 #include "HeatTransfer/Visualisation/SurfacePlotState.h"
@@ -16,8 +18,12 @@ namespace HeatTransfer::Visualisation
     class PlotsPanel : public IPanel
     {
     public:
-        PlotsPanel(std::shared_ptr<ConsoleLogger> logger);
+        PlotsPanel(std::shared_ptr<ConsoleLogger> logger, std::shared_ptr<SetupState> setupState);
         void Render(std::shared_ptr<RendererModel> model) override;
+
+        static void
+        SetupVolumeAxes(double xMax, double yMax, double zMax, double gridSpacing, bool resetZoom);
+        static void PlotMesh(const char* label, VolumeMesh& mesh, bool showLines);
 
     private:
         static constexpr const char* COLOR_MAP_OPTIONS[16] = {
@@ -50,6 +56,9 @@ namespace HeatTransfer::Visualisation
 
         std::shared_ptr<RenderFrameData> _shownRenderFrameData;
         std::shared_ptr<const SimulationRunner::SimulationConfig> _shownSimulationConfig;
+
+        std::shared_ptr<SetupState> _setupState;
+        std::shared_ptr<PartTab> _partTab;
 
         std::shared_ptr<VolumeViewState> _volumeViewState;
         std::shared_ptr<VolumeMeshCache> _temperatureVolumeMeshCache;

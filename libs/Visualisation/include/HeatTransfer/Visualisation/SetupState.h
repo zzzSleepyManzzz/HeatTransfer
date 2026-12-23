@@ -21,6 +21,7 @@ namespace HeatTransfer::Visualisation
         int PartUnits;
         int CellsAlongLongestSide;
         std::string PartError;
+        bool PartChanged;
 
         HeatTransfer::SimulationRunner::SimulationConfig SimulationConfig = {
             .Parameters = Core::SimulationParameters::Default(),
@@ -29,7 +30,6 @@ namespace HeatTransfer::Visualisation
 
         Core::SimulationParameters TemporaryParameters = Core::SimulationParameters::Default();
         Core::MaterialProperties TemporaryMaterialProperties = Core::MaterialProperties::Default();
-        Core::BoundaryConditions TemporaryBoundaryConditions = Core::BoundaryConditions::Default();
         Core::InitialConditions TemporaryInitialConditions = Core::InitialConditions::Default();
     };
 }
