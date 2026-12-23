@@ -53,14 +53,6 @@ namespace HeatTransfer::Visualisation
         std::vector<unsigned int> _indices;
         std::vector<ImU32> _colours; // One per index, since ImPlot3D colours triangle corners
 
-        void AddGrid(const SliceData& slice,
-                     const std::vector<double>& xs,
-                     const std::vector<double>& ys,
-                     const std::vector<double>& zs,
-                     double valueMin,
-                     double valueMax,
-                     int colormap);
-
         void AddTriangles(const std::vector<Core::Triangle>& partGeometry,
                           double gridSpacing,
                           const Eigen::Vector3d& gridMax,
