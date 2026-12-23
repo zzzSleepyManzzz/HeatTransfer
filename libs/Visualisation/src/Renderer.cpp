@@ -88,9 +88,10 @@ namespace HeatTransfer::Visualisation
 
         // Initialise renderer members
         auto consoleLogger = std::make_shared<ConsoleLogger>();
+        auto setupState = std::make_shared<SetupState>();
 
-        _sidePanel = std::make_shared<SidePanel>(consoleLogger);
-        _plotsPanel = std::make_shared<PlotsPanel>(consoleLogger);
+        _sidePanel = std::make_shared<SidePanel>(consoleLogger, setupState);
+        _plotsPanel = std::make_shared<PlotsPanel>(consoleLogger, setupState);
         _consolePanel = std::make_shared<ConsolePanel>(consoleLogger);
     }
 

@@ -13,6 +13,8 @@ namespace HeatTransfer::Core
         double HeatTransferCoefficient = 10.0; // CONVECTION [W/(m²·K)]
         double AmbientTemperature = 300.0;     // CONVECTION [K]
 
+        bool operator==(const FaceBoundaryCondition&) const = default;
+
         static FaceBoundaryCondition FixedTemperature(double temperature);
         static FaceBoundaryCondition HeatFluxIn(double heatFlux);
         static FaceBoundaryCondition Insulated();

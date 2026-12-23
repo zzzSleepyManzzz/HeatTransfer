@@ -12,11 +12,13 @@
 
 namespace HeatTransfer::Visualisation
 {
-    SidePanel::SidePanel(std::shared_ptr<ConsoleLogger> logger)
-        : IPanel(logger), _setupState(std::make_shared<SetupState>())
+    SidePanel::SidePanel(std::shared_ptr<ConsoleLogger> logger,
+                         std::shared_ptr<SetupState> setupState)
+        : IPanel(logger), _setupState(setupState)
     {
         _setupState->PartUnits = 0;
         _setupState->CellsAlongLongestSide = 200;
+        _setupState->PartChanged = true;
     }
 
     void SidePanel::Render(std::shared_ptr<RendererModel> model)
@@ -86,20 +88,18 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            // Add part, parameters, material properties, boundary and initial conditions buttons
+            // Import part, parameters and material properties buttons
 
-            AddPartGeometryButton();
+            AddImportPartButton();
             AddParametersButton();
             AddMaterialPropertiesButton();
-            AddBoundaryConditionsButton();
-            AddInitialConditionsButton();
             AddRunButton();
         }
     }
 
-    void SidePanel::AddPartGeometryButton()
+    void SidePanel::AddImportPartButton()
     {
-        if (ImGui::Button("Part Geometry", ImVec2(-1, 0)))
+        if (ImGui::Button("Import Part", ImVec2(-1, 0)))
         {
             _setupState->PartError.clear();
 
@@ -152,8 +152,7 @@ namespace HeatTransfer::Visualisation
             }
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
-            ImGui::TextWrapped("Boundary conditions act where the part touches the faces of the "
-                               "grid. Its other surfaces are insulated");
+            ImGui::TextWrapped("Set its boundary conditions in the Part tab");
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
@@ -162,6 +161,7 @@ namespace HeatTransfer::Visualisation
             if (ImGui::Button("Remove part", ImVec2(-1, 0)))
             {
                 _setupState->SimulationConfig.PartGeometry = std::nullopt;
+                _setupState->PartChanged = true;
 
                 _logger->Add("Removed the part, so the whole box is simulated");
 
@@ -217,6 +217,7 @@ namespace HeatTransfer::Visualisation
                 return false;
             }
 
+            _setupState->PartChanged = _setupState->SimulationConfig.PartGeometry != partGeometry;
             _setupState->SimulationConfig.PartGeometry = partGeometry;
             _setupState->SimulationConfig.Parameters = parameters;
             _setupState->TemporaryParameters = parameters;
@@ -312,7 +313,7 @@ namespace HeatTransfer::Visualisation
 
             if (hasPart)
             {
-                ImGui::Text("The grid is fitted to the part. Change it in Part Geometry");
+                ImGui::Text("The grid is fitted to the part. Change it in Import Part");
             }
 
             if (ImGui::InputDouble("Residual tolerance",
@@ -492,231 +493,13 @@ namespace HeatTransfer::Visualisation
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
-    void SidePanel::AddBoundaryConditionsButton()
-    {
-        if (ImGui::Button("Boundary Conditions", ImVec2(-1, 0)))
-        {
-            ImGui::OpenPopup("Modify boundary conditions");
-        }
-
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-
-        ImGui::SetNextWindowSize(ImVec2(displaySize.x * 1.0f / 3.0f, displaySize.y * 2.0f / 3.0f));
-
-        ImGui::SetNextWindowPos(
-            ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-
-        if (ImGui::BeginPopupModal(
-                "Modify boundary conditions", NULL, ImGuiWindowFlags_AlwaysAutoResize))
-        {
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            ImGui::Text("Set new boundary conditions here");
-            ImGui::Text("Press Run to start a new run with them");
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            ImGui::Separator();
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            auto& boundaryConditions = _setupState->TemporaryBoundaryConditions;
-
-            for (std::size_t i = 0; i < Core::Faces::ALL.size(); i++)
-            {
-                const auto face = Core::Faces::ALL[i];
-                auto boundaryCondition = boundaryConditions.GetFace(face);
-
-                ImGui::PushID((int)i);
-                ImGui::SeparatorText(FACE_NAMES[i]);
-
-                int type = (int)boundaryCondition.Type;
-
-                if (ImGui::Combo(
-                        "Type", &type, BOUNDARY_TYPE_OPTIONS, IM_ARRAYSIZE(BOUNDARY_TYPE_OPTIONS)))
-                {
-                    boundaryCondition.Type = (Core::BoundaryType)type;
-                }
-
-                switch (boundaryCondition.Type)
-                {
-                    case Core::BoundaryType::FIXED_TEMPERATURE:
-                        if (ImGui::InputDouble("Temperature [K]", &boundaryCondition.Temperature))
-                        {
-                            boundaryCondition.Temperature =
-                                std::max(0.0, boundaryCondition.Temperature);
-                        }
-                        break;
-
-                    case Core::BoundaryType::HEAT_FLUX:
-                        ImGui::InputDouble("Heat flux into plate [W/m²]",
-                                           &boundaryCondition.HeatFlux);
-                        break;
-
-                    case Core::BoundaryType::CONVECTION:
-                        if (ImGui::InputDouble("Heat transfer coefficient [W/(m² K)]",
-                                               &boundaryCondition.HeatTransferCoefficient))
-                        {
-                            boundaryCondition.HeatTransferCoefficient =
-                                std::max(0.0, boundaryCondition.HeatTransferCoefficient);
-                        }
-                        if (ImGui::InputDouble("Ambient temperature [K]",
-                                               &boundaryCondition.AmbientTemperature))
-                        {
-                            boundaryCondition.AmbientTemperature =
-                                std::max(0.0, boundaryCondition.AmbientTemperature);
-                        }
-                        break;
-                }
-
-                boundaryConditions.SetFace(face, boundaryCondition);
-
-                ImGui::PopID();
-            }
-
-            ImGui::SeparatorText("Letters (fixed temperature)");
-
-            for (std::size_t i = 0; i < boundaryConditions.Letters.size(); i++)
-            {
-                auto& letter = boundaryConditions.Letters[i];
-
-                ImGui::PushID(100 + (int)i);
-
-                ImGui::Checkbox("##Enabled", &letter.Enabled);
-                ImGui::SameLine();
-                ImGui::Text("Letter %s on the %s",
-                            LETTER_NAMES[(int)letter.Letter],
-                            FACE_NAMES[(int)letter.Surface]);
-
-                if (letter.Enabled && ImGui::InputDouble("Temperature [K]", &letter.Temperature))
-                {
-                    letter.Temperature = std::max(0.0, letter.Temperature);
-                }
-
-                ImGui::PopID();
-            }
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-            ImGui::TextWrapped("A heat flux of 0 is an insulated (adiabatic) face");
-
-            const bool isWellPosed = boundaryConditions.IsWellPosed();
-
-            if (!isWellPosed)
-                ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
-                                   "At least one face needs a fixed temperature or convection");
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            ImGui::BeginDisabled(!isWellPosed);
-
-            if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
-            {
-                _setupState->SimulationConfig.BoundaryConditions =
-                    _setupState->TemporaryBoundaryConditions;
-
-                ImGui::CloseCurrentPopup();
-            }
-
-            ImGui::EndDisabled();
-            ImGui::SetItemDefaultFocus();
-            ImGui::SameLine();
-
-            if (ImGui::Button("Cancel", ImVec2(-1, 0)))
-            {
-                _setupState->TemporaryBoundaryConditions =
-                    _setupState->SimulationConfig.BoundaryConditions;
-
-                ImGui::CloseCurrentPopup();
-            }
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            ImGui::EndPopup();
-        }
-
-        ImGui::Dummy(ImVec2(0.0f, 5.0f));
-    }
-
-    void SidePanel::AddInitialConditionsButton()
-    {
-        if (ImGui::Button("Initial Conditions", ImVec2(-1, 0)))
-        {
-            ImGui::OpenPopup("Modify initial conditions");
-        }
-
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-
-        ImGui::SetNextWindowSize(ImVec2(displaySize.x * 1.0f / 3.0f, displaySize.y * 2.0f / 3.0f));
-
-        ImGui::SetNextWindowPos(
-            ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-
-        if (ImGui::BeginPopupModal(
-                "Modify initial conditions", NULL, ImGuiWindowFlags_AlwaysAutoResize))
-        {
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            ImGui::Text("Set new initial conditions here");
-            ImGui::Text("Press Run to start a new run with them");
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            ImGui::Separator();
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            const bool transientOn = _setupState->SimulationConfig.InitialConditions.has_value();
-
-            ImGui::BeginDisabled(!transientOn);
-
-            if (ImGui::InputDouble("Initial temperature [K]",
-                                   &_setupState->TemporaryInitialConditions.Temperature))
-            {
-                _setupState->TemporaryInitialConditions.Temperature =
-                    std::max(0.0, _setupState->TemporaryInitialConditions.Temperature);
-            }
-
-            ImGui::EndDisabled();
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-            ImGui::TextWrapped("Initial conditions are only used by transient simulations");
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
-            {
-                if (transientOn)
-                {
-                    _setupState->SimulationConfig.InitialConditions =
-                        _setupState->TemporaryInitialConditions;
-                }
-
-                ImGui::CloseCurrentPopup();
-            }
-
-            ImGui::SetItemDefaultFocus();
-            ImGui::SameLine();
-
-            if (ImGui::Button("Cancel", ImVec2(-1, 0)))
-            {
-                const auto& initialConditions = _setupState->SimulationConfig.InitialConditions;
-
-                if (initialConditions.has_value())
-                    _setupState->TemporaryInitialConditions = initialConditions.value();
-
-                ImGui::CloseCurrentPopup();
-            }
-
-            ImGui::EndPopup();
-        }
-
-        ImGui::Dummy(ImVec2(0.0f, 5.0f));
-    }
-
     void SidePanel::AddRunButton()
     {
         const bool isRunning = _model->IsSimulationRunning();
+        const bool isWellPosed = _setupState->SimulationConfig.BoundaryConditions.IsWellPosed();
         const ImVec2 size(-1, 1.4f * ImGui::GetFrameHeight());
+
+        ImGui::BeginDisabled(!isRunning && !isWellPosed);
 
         if (!isRunning)
         {
@@ -739,6 +522,15 @@ namespace HeatTransfer::Visualisation
         if (!isRunning)
         {
             Theme::PopPrimaryButton();
+        }
+
+        ImGui::EndDisabled();
+
+        if (!isWellPosed)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+            ImGui::TextWrapped("At least one surface needs a fixed temperature or convection");
+            ImGui::PopStyleColor();
         }
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
