@@ -20,8 +20,7 @@ namespace HeatTransfer::Visualisation
         , _volumeViewState(std::make_shared<VolumeViewState>())
         , _temperatureVolumeMeshCache(std::make_shared<VolumeMeshCache>())
         , _residualVolumeMeshCache(std::make_shared<VolumeMeshCache>())
-        , _errorConvergencePlotsState(std::make_shared<ConvergencePlotsState>())
-        , _residualConvergencePlotsState(std::make_shared<ConvergencePlotsState>(
+        , _convergencePlotsState(std::make_shared<ConvergencePlotsState>(
               ConvergencePlotsState{.Metric = ConvergenceMetric::RESIDUAL}))
     {
     }
@@ -42,8 +41,7 @@ namespace HeatTransfer::Visualisation
 
         _shownRenderFrameData = data;
 
-        _errorConvergencePlotsState->ResetZoom = true;
-        _residualConvergencePlotsState->ResetZoom = true;
+        _convergencePlotsState->ResetZoom = true;
 
         const auto config = _model->GetSimulationConfig();
 
@@ -92,16 +90,9 @@ namespace HeatTransfer::Visualisation
                     ImGui::EndTabItem();
                 }
 
-                if (ImGui::BeginTabItem("Error convergence"))
+                if (ImGui::BeginTabItem("Convergence"))
                 {
-                    CreateConvergencePlots(*_errorConvergencePlotsState);
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Residual convergence"))
-                {
-                    CreateConvergencePlots(*_residualConvergencePlotsState);
+                    CreateConvergencePlots(*_convergencePlotsState);
 
                     ImGui::EndTabItem();
                 }
@@ -294,14 +285,7 @@ namespace HeatTransfer::Visualisation
             return;
 
         // About 5 ticks with a step of 1, 2 or 5 times a power of ten
-        const double rawStep = lengthMm / 5.0;
-        const double magnitude = std::pow(10.0, std::floor(std::log10(rawStep)));
-        const double normalised = rawStep / magnitude;
-        const double step = (normalised < 1.5   ? 1.0
-                             : normalised < 3.5 ? 2.0
-                             : normalised < 7.5 ? 5.0
-                                                : 10.0) *
-                            magnitude;
+        const double step = ComputeTickStep(lengthMm / 5.0);
 
         std::vector<double> positions;
         std::vector<std::string> labels;
@@ -319,6 +303,18 @@ namespace HeatTransfer::Visualisation
 
         ImPlot3D::SetupAxisTicks(
             axis, positions.data(), (int)positions.size(), labelPointers.data());
+    }
+
+    double PlotsPanel::ComputeTickStep(double rawStep)
+    {
+        const double magnitude = std::pow(10.0, std::floor(std::log10(rawStep)));
+        const double normalised = rawStep / magnitude;
+
+        return (normalised < 1.5   ? 1.0
+                : normalised < 3.5 ? 2.0
+                : normalised < 7.5 ? 5.0
+                                   : 10.0) *
+               magnitude;
     }
 
     void PlotsPanel::PlotMesh(const char* label, VolumeMesh& mesh, bool showLines)
@@ -352,13 +348,6 @@ namespace HeatTransfer::Visualisation
 
         auto plotData = _model->GetRenderFrameData();
 
-        const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
-
-        const auto& iterations = plotData->GetIterations().Values;
-        const auto& maxValues = plotData->GetConvergence(state.Metric, MAX).Values;
-        const auto& meanValues = plotData->GetConvergence(state.Metric, MEAN).Values;
-        const auto& rmsValues = plotData->GetConvergence(state.Metric, RMS).Values;
-
         // Reset zoom
 
         if (ImGui::Button("Reset zoom"))
@@ -366,7 +355,30 @@ namespace HeatTransfer::Visualisation
             state.ResetZoom = true;
         }
 
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
+
+        int metric = (int)state.Metric;
+
+        if (ImGui::Combo("Metric",
+                         &metric,
+                         CONVERGENCE_METRIC_OPTIONS,
+                         IM_ARRAYSIZE(CONVERGENCE_METRIC_OPTIONS)))
+        {
+            state.Metric = (ConvergenceMetric)metric;
+            state.ResetZoom = true;
+        }
+
+        const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
+
+        const auto& iterations = plotData->GetIterations().Values;
+        const auto& maxValues = plotData->GetConvergence(state.Metric, MAX).Values;
+        const auto& meanValues = plotData->GetConvergence(state.Metric, MEAN).Values;
+        const auto& rmsValues = plotData->GetConvergence(state.Metric, RMS).Values;
+
         // Print history button
+
+        ImGui::SameLine();
 
         if (ImGui::Button(isResidual ? "Print residual history" : "Print error history"))
         {
@@ -389,51 +401,100 @@ namespace HeatTransfer::Visualisation
             _logger->AddSpace();
         }
 
-        // Create line plots
+        // Create line plot
 
-        CreateConvergencePlot(state, MAX, "Max");
-        CreateConvergencePlot(state, MEAN, "Mean");
-        CreateConvergencePlot(state, RMS, "RMS");
+        CreateConvergencePlot(state);
 
         state.ResetZoom = false;
     }
 
-    void PlotsPanel::CreateConvergencePlot(const ConvergencePlotsState& state,
-                                           Core::TrackingMetric statistic,
-                                           const std::string& statisticLabel)
+    void PlotsPanel::CreateConvergencePlot(const ConvergencePlotsState& state)
     {
+        using enum Core::TrackingMetric;
+
         auto plotData = _model->GetRenderFrameData();
+        const auto& parameters = _model->GetSimulationConfig()->Parameters;
+
+        const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
+        const char* metricLabel = isResidual ? "Residual" : "Error";
+        const double tolerance =
+            isResidual ? parameters.ResidualTolerance : parameters.ErrorTolerance;
 
         const auto& iterations = plotData->GetIterations();
-        const auto& series = plotData->GetConvergence(state.Metric, statistic);
+        const auto& maxSeries = plotData->GetConvergence(state.Metric, MAX);
+        const auto& meanSeries = plotData->GetConvergence(state.Metric, MEAN);
+        const auto& rmsSeries = plotData->GetConvergence(state.Metric, RMS);
 
-        const std::string metric =
-            state.Metric == ConvergenceMetric::RESIDUAL ? "residual" : "error";
+        const auto title = std::format("{}s against iterations", metricLabel);
 
-        const auto title = std::format("{} {}s against iterations", statisticLabel, metric);
-        const auto yLabel = std::format("{} {}", statisticLabel, metric);
-        const auto lineLabel = std::format("## {} {}", statisticLabel, metric);
-
-        const ImPlotSpec lineSpec(ImPlotProp_LineWeight, 3.0f);
-
-        if (ImPlot::BeginPlot(title.c_str()))
+        if (ImPlot::BeginPlot(title.c_str(), ImVec2(-1, -1)))
         {
-            ImPlot::SetupAxes("Iterations", yLabel.c_str());
+            ImPlot::SetupAxes("Iterations", metricLabel);
+            SetupIterationAxisTicks(iterations);
 
             if (state.ResetZoom)
             {
+                const double yMin =
+                    std::min({maxSeries.Min, meanSeries.Min, rmsSeries.Min, tolerance});
+                const double yMax =
+                    std::max({maxSeries.Max, meanSeries.Max, rmsSeries.Max, tolerance});
+
                 ImPlot::SetupAxisLimits(
                     ImAxis_X1, iterations.Min, iterations.Max, ImPlotCond_Always);
-                ImPlot::SetupAxisLimits(ImAxis_Y1, series.Min, series.Max, ImPlotCond_Always);
+                ImPlot::SetupAxisLimits(
+                    ImAxis_Y1, yMin / LOG_AXIS_MARGIN, yMax * LOG_AXIS_MARGIN, ImPlotCond_Always);
             }
 
             ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            ImPlot::PlotLine(lineLabel.c_str(),
-                             iterations.Values.data(),
-                             series.Values.data(),
-                             iterations.Values.size(),
-                             lineSpec);
+            ImPlot::SetupLegend(ImPlotLocation_NorthEast);
+
+            PlotConvergenceLine("Max", iterations, maxSeries);
+            PlotConvergenceLine("Mean", iterations, meanSeries);
+            PlotConvergenceLine("RMS", iterations, rmsSeries);
+            PlotToleranceLine(tolerance);
+
             ImPlot::EndPlot();
         }
+    }
+
+    void PlotsPanel::SetupIterationAxisTicks(const PlotSeries& iterations)
+    {
+        const double step =
+            ComputeTickStep(std::max(1.0, (iterations.Max - iterations.Min) / 10.0));
+
+        std::vector<double> positions;
+
+        for (double tick = std::ceil(iterations.Min / step) * step; tick <= iterations.Max;
+             tick += step)
+        {
+            positions.push_back(tick);
+        }
+
+        ImPlot::SetupAxisTicks(ImAxis_X1, positions.data(), (int)positions.size());
+    }
+
+    void PlotsPanel::PlotConvergenceLine(const char* label,
+                                         const PlotSeries& iterations,
+                                         const PlotSeries& series)
+    {
+        const ImPlotSpec lineSpec(ImPlotProp_LineWeight, 3.0f);
+
+        ImPlot::PlotLine(label,
+                         iterations.Values.data(),
+                         series.Values.data(),
+                         (int)iterations.Values.size(),
+                         lineSpec);
+    }
+
+    void PlotsPanel::PlotToleranceLine(double tolerance)
+    {
+        const ImPlotSpec toleranceSpec(ImPlotProp_LineColor,
+                                       TOLERANCE_COLOUR,
+                                       ImPlotProp_LineWeight,
+                                       2.0f,
+                                       ImPlotProp_Flags,
+                                       ImPlotInfLinesFlags_Horizontal);
+
+        ImPlot::PlotInfLines("Tolerance", &tolerance, 1, toleranceSpec);
     }
 }
