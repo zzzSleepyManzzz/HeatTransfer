@@ -18,7 +18,6 @@ namespace HeatTransfer::Visualisation
     {
     public:
         void AddSlice(const SliceData& slice, double valueMin, double valueMax, int colormap);
-        void AddSurface(const SliceData& slice, double valueMin, double valueMax, int colormap);
         void AddPart(const std::vector<Core::Triangle>& partGeometry,
                      double gridSpacing,
                      const Core::Tensor3d& field,
@@ -53,14 +52,6 @@ namespace HeatTransfer::Visualisation
         std::vector<double> _zs;
         std::vector<unsigned int> _indices;
         std::vector<ImU32> _colours; // One per index, since ImPlot3D colours triangle corners
-
-        void AddGrid(const SliceData& slice,
-                     const std::vector<double>& xs,
-                     const std::vector<double>& ys,
-                     const std::vector<double>& zs,
-                     double valueMin,
-                     double valueMax,
-                     int colormap);
 
         void AddTriangles(const std::vector<Core::Triangle>& partGeometry,
                           double gridSpacing,

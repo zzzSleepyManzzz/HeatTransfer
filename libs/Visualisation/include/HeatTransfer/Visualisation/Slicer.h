@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <vector>
+
 #include "HeatTransfer/Core/Tensor3d.h"
 
 #include "HeatTransfer/Visualisation/SliceData.h"
@@ -22,5 +25,7 @@ namespace HeatTransfer::Visualisation
 
     private:
         static std::vector<Eigen::Index> SampleIndices(Eigen::Index size, Eigen::Index stride);
+        static std::array<Eigen::Index, 3>
+        MapToGridIndices(SliceAxis axis, Eigen::Index u, Eigen::Index v, Eigen::Index fixedIndex);
     };
 }

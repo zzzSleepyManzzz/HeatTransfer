@@ -14,36 +14,16 @@ namespace HeatTransfer::Visualisation
     void
     VolumeMesh::AddSlice(const SliceData& slice, double valueMin, double valueMax, int colormap)
     {
-        AddGrid(slice, slice.Xs, slice.Ys, slice.Zs, valueMin, valueMax, colormap);
-    }
-
-    void
-    VolumeMesh::AddSurface(const SliceData& slice, double valueMin, double valueMax, int colormap)
-    {
-        AddGrid(slice, slice.U, slice.V, slice.Values, valueMin, valueMax, colormap);
-    }
-
-    void VolumeMesh::AddGrid(const SliceData& slice,
-                             const std::vector<double>& xs,
-                             const std::vector<double>& ys,
-                             const std::vector<double>& zs,
-                             double valueMin,
-                             double valueMax,
-                             int colormap)
-    {
         // Triangulates the slice (two triangles per grid cell) and colours each vertex by mapping
-        // its value from [valueMin, valueMax] onto the colormap. Degenerate slices are skipped
+        // its value from [valueMin, valueMax] onto the colormap
 
         ZoneScoped;
 
-        if (!slice.IsPlane())
-            return;
-
         const auto base = (unsigned int)_xs.size();
 
-        _xs.insert(_xs.end(), xs.begin(), xs.end());
-        _ys.insert(_ys.end(), ys.begin(), ys.end());
-        _zs.insert(_zs.end(), zs.begin(), zs.end());
+        _xs.insert(_xs.end(), slice.Xs.begin(), slice.Xs.end());
+        _ys.insert(_ys.end(), slice.Ys.begin(), slice.Ys.end());
+        _zs.insert(_zs.end(), slice.Zs.begin(), slice.Zs.end());
 
         // Colour of every vertex in this slice
         const double range = valueMax > valueMin ? valueMax - valueMin : 1.0;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include <tracy/Tracy.hpp>
 
@@ -24,27 +25,19 @@ namespace HeatTransfer::Visualisation
         Eigen::Index uSize = cols;
         Eigen::Index vSize = rows;
 
-        SliceData slice;
-
         switch (axis)
         {
             case SliceAxis::X:
                 uSize = rows;
                 vSize = layers;
-                slice.ULabel = "Width [mm]";
-                slice.VLabel = "Height [mm]";
                 break;
             case SliceAxis::Y:
                 uSize = cols;
                 vSize = layers;
-                slice.ULabel = "Length [mm]";
-                slice.VLabel = "Height [mm]";
                 break;
             case SliceAxis::Z:
                 uSize = cols;
                 vSize = rows;
-                slice.ULabel = "Length [mm]";
-                slice.VLabel = "Width [mm]";
                 break;
         }
 
@@ -55,13 +48,12 @@ namespace HeatTransfer::Visualisation
         const auto uIndices = SampleIndices(uSize, stride);
         const auto vIndices = SampleIndices(vSize, stride);
 
+        SliceData slice;
         slice.UCount = (int)uIndices.size();
         slice.VCount = (int)vIndices.size();
 
         const auto sampleCount = uIndices.size() * vIndices.size();
 
-        slice.U.reserve(sampleCount);
-        slice.V.reserve(sampleCount);
         slice.Values.reserve(sampleCount);
         slice.IsInPart.reserve(sampleCount);
         slice.Xs.reserve(sampleCount);
@@ -72,32 +64,8 @@ namespace HeatTransfer::Visualisation
         {
             for (const auto u : uIndices)
             {
-                // Map the in-plane (u, v) back to (row, column, layer)
-                Eigen::Index i = 0;
-                Eigen::Index j = 0;
-                Eigen::Index k = 0;
+                const auto [i, j, k] = MapToGridIndices(axis, u, v, fixedIndex);
 
-                switch (axis)
-                {
-                    case SliceAxis::X:
-                        i = u;
-                        j = fixedIndex;
-                        k = v;
-                        break;
-                    case SliceAxis::Y:
-                        i = fixedIndex;
-                        j = u;
-                        k = v;
-                        break;
-                    case SliceAxis::Z:
-                        i = v;
-                        j = u;
-                        k = fixedIndex;
-                        break;
-                }
-
-                slice.U.push_back((double)u);
-                slice.V.push_back((double)v);
                 slice.Values.push_back(field(i, j, k));
                 slice.IsInPart.push_back(pointMask(i, j, k) != 0.0);
 
@@ -106,27 +74,6 @@ namespace HeatTransfer::Visualisation
                 slice.Zs.push_back((double)k);
             }
         }
-
-        slice.UMin = 0.0;
-        slice.UMax = (double)(uSize - 1);
-        slice.VMin = 0.0;
-        slice.VMax = (double)(vSize - 1);
-
-        std::vector<double> partValues;
-
-        for (std::size_t n = 0; n < slice.Values.size(); n++)
-        {
-            if (slice.IsInPart[n])
-            {
-                partValues.push_back(slice.Values[n]);
-            }
-        }
-
-        const auto& rangeValues = partValues.empty() ? slice.Values : partValues;
-
-        const auto [min, max] = std::minmax_element(rangeValues.begin(), rangeValues.end());
-        slice.ValueMin = *min;
-        slice.ValueMax = *max;
 
         return slice;
     }
@@ -142,6 +89,26 @@ namespace HeatTransfer::Visualisation
             indices.push_back(size - 1);
 
         return indices;
+    }
+
+    std::array<Eigen::Index, 3> Slicer::MapToGridIndices(SliceAxis axis,
+                                                         Eigen::Index u,
+                                                         Eigen::Index v,
+                                                         Eigen::Index fixedIndex)
+    {
+        // Map the in-plane (u, v) back to (row, column, layer)
+
+        switch (axis)
+        {
+            case SliceAxis::X:
+                return {u, fixedIndex, v};
+            case SliceAxis::Y:
+                return {fixedIndex, u, v};
+            case SliceAxis::Z:
+                return {v, u, fixedIndex};
+            default:
+                throw std::runtime_error("Invalid slice axis");
+        }
     }
 
     int Slicer::ClampIndex(const Core::Tensor3d& field, SliceAxis axis, int index)

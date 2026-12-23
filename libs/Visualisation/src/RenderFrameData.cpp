@@ -128,11 +128,6 @@ namespace HeatTransfer::Visualisation
         return *_pointMask;
     }
 
-    bool RenderFrameData::HasEmptyCells()
-    {
-        return _hasEmptyCells;
-    }
-
     int RenderFrameData::GetTimeStep()
     {
         return _timeStep;

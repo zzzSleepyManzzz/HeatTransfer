@@ -20,10 +20,6 @@ namespace HeatTransfer::Visualisation
         , _volumeViewState(std::make_shared<VolumeViewState>())
         , _temperatureVolumeMeshCache(std::make_shared<VolumeMeshCache>())
         , _residualVolumeMeshCache(std::make_shared<VolumeMeshCache>())
-        , _sliceState(std::make_shared<SliceState>())
-        , _temperatureSurfacePlotState(std::make_shared<SurfacePlotState>())
-        , _residualSurfacePlotState(
-              std::make_shared<SurfacePlotState>(SurfacePlotState{.Field = PlotField::RESIDUAL}))
         , _errorConvergencePlotsState(std::make_shared<ConvergencePlotsState>())
         , _residualConvergencePlotsState(std::make_shared<ConvergencePlotsState>(
               ConvergencePlotsState{.Metric = ConvergenceMetric::RESIDUAL}))
@@ -46,9 +42,6 @@ namespace HeatTransfer::Visualisation
 
         _shownRenderFrameData = data;
 
-        _temperatureSurfacePlotState->FitToSlice = true;
-        _residualSurfacePlotState->FitToSlice = true;
-
         _errorConvergencePlotsState->ResetZoom = true;
         _residualConvergencePlotsState->ResetZoom = true;
 
@@ -60,9 +53,6 @@ namespace HeatTransfer::Visualisation
         _shownSimulationConfig = config;
 
         _volumeViewState->ResetZoom = true;
-
-        _temperatureSurfacePlotState->ResetZoom = true;
-        _residualSurfacePlotState->ResetZoom = true;
     }
 
     void PlotsPanel::ShowPlotsWindow()
@@ -88,30 +78,16 @@ namespace HeatTransfer::Visualisation
                     ImGui::EndTabItem();
                 }
 
-                if (ImGui::BeginTabItem("3D Temperature"))
+                if (ImGui::BeginTabItem("Temperature"))
                 {
                     CreateVolumeView(PlotField::TEMPERATURE);
 
                     ImGui::EndTabItem();
                 }
 
-                if (ImGui::BeginTabItem("3D Residual"))
+                if (ImGui::BeginTabItem("Residual"))
                 {
                     CreateVolumeView(PlotField::RESIDUAL);
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Temperature surface"))
-                {
-                    CreateSurfacePlot(*_temperatureSurfacePlotState);
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Residual surface"))
-                {
-                    CreateSurfacePlot(*_residualSurfacePlotState);
 
                     ImGui::EndTabItem();
                 }
@@ -213,7 +189,7 @@ namespace HeatTransfer::Visualisation
                                 ImVec2(plotWindowWidth * 0.93, -1),
                                 ImPlot3DFlags_NoPan | ImPlot3DFlags_NoZoom))
         {
-            SetupVolumeAxes(xMax, yMax, zMax, GetGridSpacing(), state.ResetZoom);
+            SetupVolumeAxes(xMax, yMax, zMax, config->Parameters.GridSpacing, state.ResetZoom);
 
             state.ResetZoom = false;
 
@@ -368,180 +344,6 @@ namespace HeatTransfer::Visualisation
                            (int)mesh.GetXs().size(),
                            (int)mesh.GetIndices().size(),
                            spec);
-    }
-
-    double PlotsPanel::GetGridSpacing()
-    {
-        return _model->GetSimulationConfig()->Parameters.GridSpacing;
-    }
-
-    void PlotsPanel::CreateSurfacePlot(SurfacePlotState& state)
-    {
-        auto plotData = _model->GetRenderFrameData();
-
-        const bool isResidual = state.Field == PlotField::RESIDUAL;
-        const auto& fieldValues = plotData->GetField(state.Field);
-        const char* valueLabel = isResidual ? "Residual" : "Temperature [K]";
-        const char* plotId = isResidual ? "## Residual" : "## Temperature";
-
-        const auto slice = CreateSliceSelector(fieldValues, plotData->GetPointMask());
-
-        ImPlot3DSurfaceFlags surfacePlotFlags = ImPlot3DSurfaceFlags_None;
-
-        // Reset zoom button
-
-        if (ImGui::Button("Reset zoom"))
-        {
-            state.ResetZoom = true;
-        }
-
-        CreateTimeStepSlider();
-
-        // ColorMap combo box, hide lines and remove lines checkboxes
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
-
-        ImGui::Combo("Color map type",
-                     &state.SelectedColorMap,
-                     COLOR_MAP_OPTIONS,
-                     IM_ARRAYSIZE(COLOR_MAP_OPTIONS));
-
-        ImGui::SameLine();
-
-        ImGui::Checkbox("Hide lines", &state.HideLinesOn);
-
-        if (state.HideLinesOn)
-        {
-            surfacePlotFlags |= ImPlot3DSurfaceFlags_NoLines;
-        }
-
-        ImGui::SameLine();
-
-        ImGui::Checkbox("Remove fill", &state.RemoveFillOn);
-
-        if (state.RemoveFillOn)
-        {
-            surfacePlotFlags |= ImPlot3DSurfaceFlags_NoFill;
-        }
-
-        // Create surface plot
-
-        ImPlot3D::PushColormap(state.SelectedColorMap);
-
-        ImPlot3DFlags plot3DFlags = ImPlot3DFlags_NoPan;
-        auto plotWindowWidth = ImGui::GetWindowSize().x;
-
-        if (ImPlot3D::BeginPlot(plotId, ImVec2(plotWindowWidth * 0.93, -1), plot3DFlags))
-        {
-            ImPlot3D::SetupAxes(slice.ULabel, slice.VLabel, valueLabel);
-            SetupLengthAxisTicks(ImAxis3D_X, slice.UMax, GetGridSpacing());
-            SetupLengthAxisTicks(ImAxis3D_Y, slice.VMax, GetGridSpacing());
-
-            if (state.ResetZoom)
-            {
-                ImPlot3D::SetupAxesLimits(slice.UMin,
-                                          slice.UMax,
-                                          slice.VMin,
-                                          slice.VMax,
-                                          slice.ValueMin,
-                                          slice.ValueMax,
-                                          ImPlot3DCond_Always);
-                state.ResetZoom = false;
-                ImPlot3D::SetupBoxRotation(30, -45, true, ImPlot3DCond_Always);
-            }
-            else
-            {
-                const auto cond = state.FitToSlice ? ImPlot3DCond_Always : ImPlot3DCond_Once;
-                state.FitToSlice = false;
-
-                ImPlot3D::SetupAxesLimits(slice.UMin,
-                                          slice.UMax,
-                                          slice.VMin,
-                                          slice.VMax,
-                                          slice.ValueMin,
-                                          slice.ValueMax,
-                                          cond);
-                ImPlot3D::SetupBoxRotation(30, -45, true, ImPlot3DCond_Once);
-            }
-
-            ImPlot3DSpec spec;
-            spec.FillAlpha = 1.0f;
-            spec.Flags = surfacePlotFlags;
-            spec.LineColor = ImVec4(0.0f, 0.0f, 0.0f, 0.3f);
-
-            if (plotData->HasEmptyCells())
-            {
-                VolumeMesh mesh;
-                mesh.AddSurface(slice, slice.ValueMin, slice.ValueMax, state.SelectedColorMap);
-
-                spec.FillColors = mesh.GetColours().data();
-
-                ImPlot3D::PlotMesh("## Surface Plot",
-                                   mesh.GetXs().data(),
-                                   mesh.GetYs().data(),
-                                   mesh.GetZs().data(),
-                                   mesh.GetIndices().data(),
-                                   (int)mesh.GetXs().size(),
-                                   (int)mesh.GetIndices().size(),
-                                   spec);
-            }
-            else
-            {
-                ImPlot3D::PlotSurface("## Surface Plot",
-                                      slice.U.data(),
-                                      slice.V.data(),
-                                      slice.Values.data(),
-                                      slice.UCount,
-                                      slice.VCount,
-                                      0.0,
-                                      0.0,
-                                      spec);
-            }
-
-            ImPlot3D::EndPlot();
-        }
-
-        ImPlot3D::PopColormap();
-
-        // Create color bar
-
-        ImGui::SameLine();
-        ImPlot::PushColormap(state.SelectedColorMap);
-        ImPlot::ColormapScale(valueLabel, slice.ValueMin, slice.ValueMax, ImVec2(-1, -1));
-        ImPlot::PopColormap();
-    }
-
-    SliceData PlotsPanel::CreateSliceSelector(const Core::Tensor3d& field,
-                                              const Core::Tensor3d& pointMask)
-    {
-        auto& state = *_sliceState;
-
-        auto fitToSlice = [&]()
-        {
-            _temperatureSurfacePlotState->FitToSlice = true;
-            _residualSurfacePlotState->FitToSlice = true;
-        };
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
-
-        if (ImGui::Combo("Slice axis", &state.Axis, AXIS_OPTIONS, IM_ARRAYSIZE(AXIS_OPTIONS)))
-        {
-            fitToSlice();
-        }
-
-        const auto axis = (SliceAxis)state.Axis;
-        int index = Slicer::ClampIndex(field, axis, state.Index);
-
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
-
-        if (ImGui::SliderInt("Slice index", &index, 0, Slicer::AxisSize(field, axis) - 1))
-        {
-            state.Index = index;
-            fitToSlice();
-        }
-
-        return Slicer::Slice(field, pointMask, axis, index, SLICE_PLOT_POINTS);
     }
 
     void PlotsPanel::CreateConvergencePlots(ConvergencePlotsState& state)
