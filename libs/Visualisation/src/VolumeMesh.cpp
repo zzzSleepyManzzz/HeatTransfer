@@ -15,12 +15,9 @@ namespace HeatTransfer::Visualisation
     VolumeMesh::AddSlice(const SliceData& slice, double valueMin, double valueMax, int colormap)
     {
         // Triangulates the slice (two triangles per grid cell) and colours each vertex by mapping
-        // its value from [valueMin, valueMax] onto the colormap. Degenerate slices are skipped
+        // its value from [valueMin, valueMax] onto the colormap
 
         ZoneScoped;
-
-        if (!slice.IsPlane())
-            return;
 
         const auto base = (unsigned int)_xs.size();
 

@@ -65,7 +65,6 @@ namespace HeatTransfer::Visualisation
         void CreateVolumeView(PlotField field);
         void CreateTimeStepSlider();
         static void SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing);
-        double GetGridSpacing();
         void CreateConvergencePlots(ConvergencePlotsState& state);
         void CreateConvergencePlot(const ConvergencePlotsState& state,
                                    Core::TrackingMetric statistic,

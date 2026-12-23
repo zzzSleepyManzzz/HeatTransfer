@@ -189,7 +189,7 @@ namespace HeatTransfer::Visualisation
                                 ImVec2(plotWindowWidth * 0.93, -1),
                                 ImPlot3DFlags_NoPan | ImPlot3DFlags_NoZoom))
         {
-            SetupVolumeAxes(xMax, yMax, zMax, GetGridSpacing(), state.ResetZoom);
+            SetupVolumeAxes(xMax, yMax, zMax, config->Parameters.GridSpacing, state.ResetZoom);
 
             state.ResetZoom = false;
 
@@ -344,11 +344,6 @@ namespace HeatTransfer::Visualisation
                            (int)mesh.GetXs().size(),
                            (int)mesh.GetIndices().size(),
                            spec);
-    }
-
-    double PlotsPanel::GetGridSpacing()
-    {
-        return _model->GetSimulationConfig()->Parameters.GridSpacing;
     }
 
     void PlotsPanel::CreateConvergencePlots(ConvergencePlotsState& state)

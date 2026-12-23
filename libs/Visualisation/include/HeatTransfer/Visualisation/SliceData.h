@@ -23,7 +23,5 @@ namespace HeatTransfer::Visualisation
         std::vector<double> Xs;
         std::vector<double> Ys;
         std::vector<double> Zs;
-
-        bool IsPlane() const;
     };
 }
