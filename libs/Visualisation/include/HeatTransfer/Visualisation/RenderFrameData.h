@@ -25,7 +25,6 @@ namespace HeatTransfer::Visualisation
         double GetFieldMax(PlotField field);
 
         const Core::Tensor3d& GetPointMask();
-        bool HasEmptyCells();
 
         int GetTimeStep();
         int GetNumberOfTimeSteps();

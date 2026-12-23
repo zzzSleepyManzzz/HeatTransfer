@@ -7,9 +7,6 @@
 #include "HeatTransfer/Visualisation/IPanel.h"
 #include "HeatTransfer/Visualisation/PartTab.h"
 #include "HeatTransfer/Visualisation/SetupState.h"
-#include "HeatTransfer/Visualisation/SliceData.h"
-#include "HeatTransfer/Visualisation/SliceState.h"
-#include "HeatTransfer/Visualisation/SurfacePlotState.h"
 #include "HeatTransfer/Visualisation/VolumeMeshCache.h"
 #include "HeatTransfer/Visualisation/VolumeViewState.h"
 
@@ -45,14 +42,10 @@ namespace HeatTransfer::Visualisation
             "Greys",
         };
 
-        static constexpr const char* AXIS_OPTIONS[3] = {"X (length)", "Y (width)", "Z (height)"};
-
         static constexpr const char* PLANE_LABELS[3] = {"X slice", "Y slice", "Z slice"};
 
         static constexpr const char* FACE_LABELS[6] = {
             "##Left", "##Right", "##Top", "##Bottom", "##Front", "##Back"};
-
-        static constexpr int SLICE_PLOT_POINTS = 10000;
 
         std::shared_ptr<RenderFrameData> _shownRenderFrameData;
         std::shared_ptr<const SimulationRunner::SimulationConfig> _shownSimulationConfig;
@@ -64,10 +57,6 @@ namespace HeatTransfer::Visualisation
         std::shared_ptr<VolumeMeshCache> _temperatureVolumeMeshCache;
         std::shared_ptr<VolumeMeshCache> _residualVolumeMeshCache;
 
-        std::shared_ptr<SurfacePlotState> _temperatureSurfacePlotState;
-        std::shared_ptr<SurfacePlotState> _residualSurfacePlotState;
-        std::shared_ptr<SliceState> _sliceState;
-
         std::shared_ptr<ConvergencePlotsState> _errorConvergencePlotsState;
         std::shared_ptr<ConvergencePlotsState> _residualConvergencePlotsState;
 
@@ -77,8 +66,6 @@ namespace HeatTransfer::Visualisation
         void CreateTimeStepSlider();
         static void SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing);
         double GetGridSpacing();
-        void CreateSurfacePlot(SurfacePlotState& state);
-        SliceData CreateSliceSelector(const Core::Tensor3d& field, const Core::Tensor3d& pointMask);
         void CreateConvergencePlots(ConvergencePlotsState& state);
         void CreateConvergencePlot(const ConvergencePlotsState& state,
                                    Core::TrackingMetric statistic,

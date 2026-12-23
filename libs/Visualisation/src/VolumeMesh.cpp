@@ -17,12 +17,6 @@ namespace HeatTransfer::Visualisation
         AddGrid(slice, slice.Xs, slice.Ys, slice.Zs, valueMin, valueMax, colormap);
     }
 
-    void
-    VolumeMesh::AddSurface(const SliceData& slice, double valueMin, double valueMax, int colormap)
-    {
-        AddGrid(slice, slice.U, slice.V, slice.Values, valueMin, valueMax, colormap);
-    }
-
     void VolumeMesh::AddGrid(const SliceData& slice,
                              const std::vector<double>& xs,
                              const std::vector<double>& ys,

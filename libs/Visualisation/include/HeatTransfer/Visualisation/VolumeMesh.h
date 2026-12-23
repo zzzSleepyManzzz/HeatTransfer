@@ -18,7 +18,6 @@ namespace HeatTransfer::Visualisation
     {
     public:
         void AddSlice(const SliceData& slice, double valueMin, double valueMax, int colormap);
-        void AddSurface(const SliceData& slice, double valueMin, double valueMax, int colormap);
         void AddPart(const std::vector<Core::Triangle>& partGeometry,
                      double gridSpacing,
                      const Core::Tensor3d& field,
