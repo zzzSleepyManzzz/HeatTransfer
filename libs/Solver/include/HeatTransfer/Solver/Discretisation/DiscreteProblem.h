@@ -13,14 +13,14 @@
 
 namespace HeatTransfer::Solver
 {
-    class Geometry
+    class DiscreteProblem
     {
     public:
-        Geometry(const Core::SimulationParameters& parameters,
-                 const Core::MaterialProperties& materialProperties,
-                 const Core::BoundaryConditions& boundaryConditions,
-                 Core::Tensor3d solidMask,
-                 const std::vector<Core::Triangle>& partGeometry);
+        DiscreteProblem(const Core::SimulationParameters& parameters,
+                        const Core::MaterialProperties& materialProperties,
+                        const Core::BoundaryConditions& boundaryConditions,
+                        Core::Tensor3d solidMask,
+                        const std::vector<Core::Triangle>& partGeometry);
 
         const Core::Tensor3d& GetFixedTemperatureMask() const;
         const Core::Tensor3d& GetSurfaceConductance() const;

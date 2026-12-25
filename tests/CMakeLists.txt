@@ -4,7 +4,7 @@ find_package(Catch2 REQUIRED)
 add_executable(unit_tests
     unit/SmootherFactory_Test.cpp
     unit/Tensor3dSampler_Test.cpp
-    unit/Geometry_Test.cpp
+    unit/DiscreteProblem_Test.cpp
     unit/SystemMatrix_Test.cpp
     unit/StlReader_Test.cpp
     unit/Voxeliser_Test.cpp

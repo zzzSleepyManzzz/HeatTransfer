@@ -1,4 +1,4 @@
-#include "HeatTransfer/Solver/Discretisation/Geometry.h"
+#include "HeatTransfer/Solver/Discretisation/DiscreteProblem.h"
 
 #include <stdexcept>
 #include <utility>
@@ -10,11 +10,11 @@
 
 namespace HeatTransfer::Solver
 {
-    Geometry::Geometry(const Core::SimulationParameters& parameters,
-                       const Core::MaterialProperties& materialProperties,
-                       const Core::BoundaryConditions& boundaryConditions,
-                       Core::Tensor3d solidMask,
-                       const std::vector<Core::Triangle>& partGeometry)
+    DiscreteProblem::DiscreteProblem(const Core::SimulationParameters& parameters,
+                                     const Core::MaterialProperties& materialProperties,
+                                     const Core::BoundaryConditions& boundaryConditions,
+                                     Core::Tensor3d solidMask,
+                                     const std::vector<Core::Triangle>& partGeometry)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
         , _solidMask(std::move(solidMask))
@@ -31,17 +31,17 @@ namespace HeatTransfer::Solver
             partGeometry, boundaryConditions, _solidMask, _parameters, _materialProperties);
     }
 
-    const Core::Tensor3d& Geometry::GetFixedTemperatureMask() const
+    const Core::Tensor3d& DiscreteProblem::GetFixedTemperatureMask() const
     {
         return _surfaceTerms.FixedTemperatureMask;
     }
 
-    bool Geometry::HasFixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const
+    bool DiscreteProblem::HasFixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const
     {
         return _surfaceTerms.FixedTemperatureMask(i, j, k) == 1.0;
     }
 
-    void Geometry::ApplyFixedTemperatures(Core::Tensor3d& temperature) const
+    void DiscreteProblem::ApplyFixedTemperatures(Core::Tensor3d& temperature) const
     {
         ZoneScoped;
 
@@ -63,17 +63,17 @@ namespace HeatTransfer::Solver
         }
     }
 
-    double Geometry::FixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const
+    double DiscreteProblem::FixedTemperature(Eigen::Index i, Eigen::Index j, Eigen::Index k) const
     {
         return _surfaceTerms.FixedTemperatures(i, j, k);
     }
 
-    const Core::Tensor3d& Geometry::GetSurfaceConductance() const
+    const Core::Tensor3d& DiscreteProblem::GetSurfaceConductance() const
     {
         return _surfaceTerms.Conductance;
     }
 
-    double Geometry::BuildInverseFourierNumber() const
+    double DiscreteProblem::BuildInverseFourierNumber() const
     {
         // 1 / Fo = pow(h, 2) / (alpha * dt), where alpha = k_coeff / (rho * c)
 
@@ -88,7 +88,7 @@ namespace HeatTransfer::Solver
         return pow(h, 2) / (alpha * dt);
     }
 
-    Core::Tensor3d Geometry::BuildSteadyStateRhs() const
+    Core::Tensor3d DiscreteProblem::BuildSteadyStateRhs() const
     {
         // b = (heat generation term + heat flux term + convection term) / 6
 
@@ -136,7 +136,7 @@ namespace HeatTransfer::Solver
         return rhs;
     }
 
-    Core::Tensor3d Geometry::BuildHeatCapacity() const
+    Core::Tensor3d DiscreteProblem::BuildHeatCapacity() const
     {
         // Capacity = w / Fo, the scaled heat capacity of each point for one time step
 

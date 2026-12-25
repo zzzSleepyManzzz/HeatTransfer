@@ -4,7 +4,7 @@
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
 
-#include "HeatTransfer/Solver/Discretisation/Geometry.h"
+#include "HeatTransfer/Solver/Discretisation/DiscreteProblem.h"
 #include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
@@ -14,7 +14,7 @@ namespace HeatTransfer::Tests
 {
     TEST_CASE("System matrix should add the heat capacity to the diagonal")
     {
-        using HeatTransfer::Solver::Geometry;
+        using HeatTransfer::Solver::DiscreteProblem;
         using HeatTransfer::Solver::SystemMatrix;
         using HeatTransfer::Solver::Voxeliser;
 
@@ -31,21 +31,21 @@ namespace HeatTransfer::Tests
 
         const auto solidMask = Voxeliser::BuildFullMask(parameters);
 
-        const auto geometry = Geometry(parameters,
-                                       materialProperties,
-                                       boundaryCondition,
-                                       solidMask,
-                                       TestBox::BuildTriangles(parameters));
+        const auto problem = DiscreteProblem(parameters,
+                                             materialProperties,
+                                             boundaryCondition,
+                                             solidMask,
+                                             TestBox::BuildTriangles(parameters));
 
-        const auto fixedTemperatureMask = geometry.GetFixedTemperatureMask();
-        const auto surfaceConductance = geometry.GetSurfaceConductance();
-        const auto heatCapacity = geometry.BuildHeatCapacity();
+        const auto fixedTemperatureMask = problem.GetFixedTemperatureMask();
+        const auto surfaceConductance = problem.GetSurfaceConductance();
+        const auto heatCapacity = problem.BuildHeatCapacity();
 
         const auto steadyState = SystemMatrix(fixedTemperatureMask, solidMask, surfaceConductance);
         const auto transient = SystemMatrix(fixedTemperatureMask,
                                             solidMask,
                                             surfaceConductance,
-                                            geometry.BuildInverseFourierNumber());
+                                            problem.BuildInverseFourierNumber());
 
         const auto& steadyStateDiagonal = steadyState.GetDiagonal();
         const auto& transientDiagonal = transient.GetDiagonal();
