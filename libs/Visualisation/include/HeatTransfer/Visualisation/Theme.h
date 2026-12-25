@@ -7,6 +7,9 @@ namespace HeatTransfer::Visualisation
     class Theme
     {
     public:
+        static constexpr float TOOLBAR_ITEM_WIDTH_EMS = 8.0f;
+        static constexpr float TOOLBAR_GROUP_SPACING_EMS = 1.5f;
+
         Theme() = delete;
 
         static void ApplyCharcoal();

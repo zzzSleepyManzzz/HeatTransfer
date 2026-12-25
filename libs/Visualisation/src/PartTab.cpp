@@ -76,23 +76,29 @@ namespace HeatTransfer::Visualisation
 
     void PartTab::CreateToolbar()
     {
+        const float groupSpacing = ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS;
+
         if (ImGui::Button("Reset view"))
         {
             _state->ResetZoom = true;
         }
 
+        ImGui::SameLine(0.0f, groupSpacing);
+        ImGui::TextUnformatted("View scale");
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
-        ImGui::SliderFloat("View scale", &_state->ViewScale, 0.5f, 5.0f, "%.2f");
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS);
+        ImGui::SliderFloat("##View scale", &_state->ViewScale, 0.5f, 5.0f, "%.2f");
 
-        ImGui::SameLine();
+        ImGui::SameLine(0.0f, groupSpacing);
         CreateSplitAngleSlider();
     }
 
     void PartTab::CreateSplitAngleSlider()
     {
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
-        ImGui::SliderInt("Split angle", &_state->SplitAngleDegrees, 1, 60, "%d°");
+        ImGui::TextUnformatted("Split angle");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS);
+        ImGui::SliderInt("##Split angle", &_state->SplitAngleDegrees, 1, 60, "%d°");
 
         if (ImGui::IsItemDeactivatedAfterEdit())
         {

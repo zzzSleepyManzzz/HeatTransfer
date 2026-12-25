@@ -9,6 +9,7 @@
 #include <tracy/Tracy.hpp>
 
 #include "HeatTransfer/Visualisation/Slicer.h"
+#include "HeatTransfer/Visualisation/Theme.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -113,28 +114,32 @@ namespace HeatTransfer::Visualisation
         const auto& fieldValues = data->GetField(field);
         const char* valueLabel = isResidual ? "Residual" : "Temperature [K]";
         int& colorMap = isResidual ? state.ResidualColorMap : state.TemperatureColorMap;
+        const float itemWidth = ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS;
+        const float groupSpacing = ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS;
 
         if (ImGui::Button("Reset view"))
         {
             state.ResetZoom = true;
         }
 
+        ImGui::SameLine(0.0f, groupSpacing);
+        ImGui::TextUnformatted("View scale");
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
+        ImGui::SetNextItemWidth(itemWidth);
 
-        ImGui::SliderFloat("View scale", &state.ViewScale, 0.5f, 5.0f, "%.2f");
+        ImGui::SliderFloat("##View scale", &state.ViewScale, 0.5f, 5.0f, "%.2f");
 
-        CreateTimeStepSlider();
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
-
-        ImGui::Combo(
-            "Color map type", &colorMap, COLOR_MAP_OPTIONS, IM_ARRAYSIZE(COLOR_MAP_OPTIONS));
-
+        ImGui::SameLine(0.0f, groupSpacing);
+        ImGui::TextUnformatted("Colour map");
         ImGui::SameLine();
+        ImGui::SetNextItemWidth(itemWidth);
+
+        ImGui::Combo("##Colour map", &colorMap, COLOR_MAP_OPTIONS, IM_ARRAYSIZE(COLOR_MAP_OPTIONS));
+
+        ImGui::SameLine(0.0f, groupSpacing);
         ImGui::Checkbox("Show lines", &state.ShowLines);
 
-        ImGui::SameLine();
+        ImGui::SameLine(0.0f, groupSpacing);
         ImGui::Checkbox("Show surface", &state.ShowSurface);
 
         // One checkbox and slider per slicing plane, disabled while the surface hides the slices
@@ -145,15 +150,23 @@ namespace HeatTransfer::Visualisation
         {
             ImGui::PushID(axis);
 
+            if (axis > 0)
+                ImGui::SameLine(0.0f, groupSpacing);
+
             ImGui::Checkbox(PLANE_LABELS[axis], &state.ShowPlane[axis]);
             ImGui::SameLine();
 
             int index = Slicer::ClampIndex(fieldValues, (SliceAxis)axis, state.PlaneIndex[axis]);
+            const auto position =
+                std::format("{:.1f} mm", index * config->Parameters.GridSpacing * 1000.0);
 
-            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
+            ImGui::SetNextItemWidth(itemWidth);
 
-            if (ImGui::SliderInt(
-                    "Index", &index, 0, Slicer::AxisSize(fieldValues, (SliceAxis)axis) - 1))
+            if (ImGui::SliderInt("##Index",
+                                 &index,
+                                 0,
+                                 Slicer::AxisSize(fieldValues, (SliceAxis)axis) - 1,
+                                 position.c_str()))
             {
                 state.PlaneIndex[axis] = index;
             }
@@ -162,6 +175,8 @@ namespace HeatTransfer::Visualisation
         }
 
         ImGui::EndDisabled();
+
+        CreateTimeStepSlider();
 
         meshCache.Update(data, config, field, state); // Only updates when needed
 
@@ -226,10 +241,12 @@ namespace HeatTransfer::Visualisation
 
         int timeStep = data->GetTimeStep();
 
+        ImGui::SameLine(0.0f, ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS);
+        ImGui::TextUnformatted("Time step");
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * TIME_STEP_SLIDER_WIDTH_EMS);
 
-        if (ImGui::SliderInt("Time step", &timeStep, 0, numberOfTimeSteps))
+        if (ImGui::SliderInt("##Time step", &timeStep, 0, numberOfTimeSteps))
         {
             data->SetTimeStep(timeStep);
         }
