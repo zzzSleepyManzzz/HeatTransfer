@@ -16,7 +16,7 @@ namespace
     int NumIterations(HeatTransfer::Core::Smoother type,
                       HeatTransfer::Core::SimulationParameters parameters,
                       HeatTransfer::Core::MaterialProperties materialProperties,
-                      HeatTransfer::Core::BoundaryConditions boundaryCondition)
+                      HeatTransfer::Core::BoundaryConditions boundaryConditions)
     {
         parameters.Smoother = type;
 
@@ -24,7 +24,7 @@ namespace
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
                 parameters,
                 materialProperties,
-                boundaryCondition,
+                boundaryConditions,
                 std::nullopt,
                 HeatTransfer::Tests::TestBox::BuildTriangles(parameters));
 
@@ -37,10 +37,11 @@ namespace HeatTransfer::Tests
 {
     TEST_CASE("SOR converges faster than GS and Jacobi")
     {
-        HeatTransfer::Core::BoundaryConditions boundaryCondition = TestBox::BuildBoundaryConditions(
-            HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
-            HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
-            HeatTransfer::Core::SurfaceCondition::Insulated());
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -56,18 +57,18 @@ namespace HeatTransfer::Tests
         auto numIterationsJacobi = NumIterations(HeatTransfer::Core::Smoother::JACOBI,
                                                  parameters,
                                                  materialProperties,
-                                                 boundaryCondition);
+                                                 boundaryConditions);
 
         auto numIterationsGaussSeidel = NumIterations(HeatTransfer::Core::Smoother::GAUSS_SEIDEL,
                                                       parameters,
                                                       materialProperties,
-                                                      boundaryCondition);
+                                                      boundaryConditions);
 
         auto numIterationsSuccessiveOverRelaxation =
             NumIterations(HeatTransfer::Core::Smoother::SUCCESSIVE_OVER_RELAXATION,
                           parameters,
                           materialProperties,
-                          boundaryCondition);
+                          boundaryConditions);
 
         REQUIRE(numIterationsGaussSeidel < numIterationsJacobi);
         REQUIRE(numIterationsSuccessiveOverRelaxation < numIterationsGaussSeidel);

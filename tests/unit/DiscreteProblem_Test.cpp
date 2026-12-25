@@ -18,10 +18,11 @@ namespace HeatTransfer::Tests
         using HeatTransfer::Solver::DiscreteProblem;
         using HeatTransfer::Solver::Voxeliser;
 
-        HeatTransfer::Core::BoundaryConditions boundaryCondition = TestBox::BuildBoundaryConditions(
-            HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
-            HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
-            HeatTransfer::Core::SurfaceCondition::Insulated());
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties = {
             .ThermalConductivity = 2.0, .Density = 1.0, .SpecificHeatCapacity = 4.0};
@@ -32,7 +33,7 @@ namespace HeatTransfer::Tests
         const auto problem = DiscreteProblem(
             parameters,
             materialProperties,
-            boundaryCondition,
+            boundaryConditions,
             Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters),
             TestBox::BuildTriangles(parameters));
 

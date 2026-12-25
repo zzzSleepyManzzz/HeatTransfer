@@ -16,10 +16,11 @@ namespace HeatTransfer::Tests
 {
     TEST_CASE("Red-Black SOR converges to requested tolerance")
     {
-        HeatTransfer::Core::BoundaryConditions boundaryCondition = TestBox::BuildBoundaryConditions(
-            HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
-            HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
-            HeatTransfer::Core::SurfaceCondition::Insulated());
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -39,7 +40,7 @@ namespace HeatTransfer::Tests
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
                 parameters,
                 materialProperties,
-                boundaryCondition,
+                boundaryConditions,
                 std::nullopt,
                 TestBox::BuildTriangles(parameters));
 

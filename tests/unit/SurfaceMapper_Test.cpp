@@ -31,11 +31,11 @@ namespace HeatTransfer::Tests
 
         HeatTransfer::Core::MaterialProperties materialProperties = {.ThermalConductivity = 1.0};
 
-        auto map = [&](const SurfaceCondition& boundaryCondition)
+        auto map = [&](const SurfaceCondition& surfaceCondition)
         {
             return SurfaceMapper::Map(
                 wall,
-                {.SurfaceIds = {0, 0}, .SurfaceConditions = {boundaryCondition}},
+                {.SurfaceIds = {0, 0}, .SurfaceConditions = {surfaceCondition}},
                 Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters),
                 parameters,
                 materialProperties);

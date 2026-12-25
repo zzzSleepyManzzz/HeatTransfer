@@ -13,7 +13,7 @@ namespace HeatTransfer::Solver
         MultigridPreconditionedConjugateGradientSolver(
             const Core::SimulationParameters& parameters,
             const Core::MaterialProperties& materialProperties,
-            const Core::BoundaryConditions& boundaryCondition,
+            const Core::BoundaryConditions& boundaryConditions,
             const std::optional<Core::InitialConditions>& initialConditions,
             const std::vector<Core::Triangle>& partGeometry);
 
