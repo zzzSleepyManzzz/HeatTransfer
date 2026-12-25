@@ -47,6 +47,7 @@ namespace HeatTransfer::Visualisation
         static constexpr double LOG_AXIS_MARGIN = 2.0;
 
         static constexpr const char* PLANE_LABELS[3] = {"X slice", "Y slice", "Z slice"};
+        static constexpr float TIME_STEP_SLIDER_WIDTH_EMS = 16.0f;
 
         std::shared_ptr<RenderFrameData> _shownRenderFrameData;
         std::shared_ptr<const SimulationRunner::SimulationConfig> _shownSimulationConfig;

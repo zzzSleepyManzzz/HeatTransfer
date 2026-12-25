@@ -17,6 +17,7 @@ namespace HeatTransfer::Visualisation
     {
     public:
         PartTab(std::shared_ptr<ConsoleLogger> logger, std::shared_ptr<SetupState> setupState);
+        void UpdatePartData();
         void Render();
 
     private:
@@ -35,7 +36,6 @@ namespace HeatTransfer::Visualisation
         std::shared_ptr<PartData> _partData;
         std::shared_ptr<PartConditions> _partConditions;
 
-        void UpdatePartData();
         void StartNewPart();
         void SplitPart();
         void ResetPartConditions();
