@@ -36,7 +36,7 @@ namespace HeatTransfer::SimulationRunner
     private:
         Core::SimulationParameters _parameters;
         Core::MaterialProperties _materialProperties;
-        Core::BoundaryConditions _boundaryCondition;
+        Core::BoundaryConditions _boundaryConditions;
         std::optional<Core::InitialConditions> _initialConditions;
         std::vector<Core::Triangle> _partGeometry;
         std::shared_ptr<Solver::ISolver> _solver;

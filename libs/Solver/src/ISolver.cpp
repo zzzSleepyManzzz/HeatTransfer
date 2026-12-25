@@ -17,12 +17,12 @@ namespace HeatTransfer::Solver
 {
     ISolver::ISolver(const Core::SimulationParameters& parameters,
                      const Core::MaterialProperties& materialProperties,
-                     const Core::BoundaryConditions& boundaryCondition,
+                     const Core::BoundaryConditions& boundaryConditions,
                      const std::optional<Core::InitialConditions>& initialConditions,
                      const std::vector<Core::Triangle>& partGeometry)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
-        , _boundaryCondition(boundaryCondition)
+        , _boundaryConditions(boundaryConditions)
         , _initialConditions(initialConditions)
         , _partGeometry(partGeometry)
         , _snapshotStride(Core::Tensor3dSampler::ComputeStride(
@@ -49,7 +49,7 @@ namespace HeatTransfer::Solver
         _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
         const auto problem = std::make_shared<DiscreteProblem>(
-            _parameters, _materialProperties, _boundaryCondition, *_solidMask, _partGeometry);
+            _parameters, _materialProperties, _boundaryConditions, *_solidMask, _partGeometry);
 
         problem->ApplyFixedTemperatures(*_temperatureTensor);
 
@@ -89,7 +89,7 @@ namespace HeatTransfer::Solver
         _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
         const auto problem = std::make_shared<DiscreteProblem>(
-            _parameters, _materialProperties, _boundaryCondition, *_solidMask, _partGeometry);
+            _parameters, _materialProperties, _boundaryConditions, *_solidMask, _partGeometry);
 
         problem->ApplyFixedTemperatures(*_temperatureTensor);
 

@@ -58,7 +58,7 @@ namespace HeatTransfer::Solver
 
         Core::SimulationParameters _parameters;
         Core::MaterialProperties _materialProperties;
-        Core::BoundaryConditions _boundaryCondition;
+        Core::BoundaryConditions _boundaryConditions;
         std::optional<Core::InitialConditions> _initialConditions;
         std::vector<Core::Triangle> _partGeometry;
         std::vector<std::shared_ptr<Core::ErrorMetric>> _errorMetrics;
@@ -80,7 +80,7 @@ namespace HeatTransfer::Solver
 
         ISolver(const Core::SimulationParameters& parameters,
                 const Core::MaterialProperties& materialProperties,
-                const Core::BoundaryConditions& boundaryCondition,
+                const Core::BoundaryConditions& boundaryConditions,
                 const std::optional<Core::InitialConditions>& initialConditions,
                 const std::vector<Core::Triangle>& partGeometry);
 
