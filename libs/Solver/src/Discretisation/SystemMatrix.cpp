@@ -81,7 +81,7 @@ namespace HeatTransfer::Solver
     void SystemMatrix::BuildDiagonal()
     {
         // Diagonal = sum of neighbour coefficients + convection + capacity, zero on fixed points
-        // Convection term = Bi * area of face, for each convective face
+        // Convection term = Bi * area, summed over the convective surfaces near each point
         // Capacity term = w / Fo, zero for steady state
 
         ZoneScoped;

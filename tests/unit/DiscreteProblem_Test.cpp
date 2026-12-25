@@ -29,11 +29,12 @@ namespace HeatTransfer::Tests
         HeatTransfer::Core::SimulationParameters parameters = {
             .Rows = 4, .Columns = 5, .Layers = 6, .GridSpacing = 0.1, .TimeStep = 0.01};
 
-        const auto problem = DiscreteProblem(parameters,
-                                             materialProperties,
-                                             boundaryCondition,
-                                             Voxeliser::BuildFullMask(parameters),
-                                             TestBox::BuildTriangles(parameters));
+        const auto problem = DiscreteProblem(
+            parameters,
+            materialProperties,
+            boundaryCondition,
+            Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters),
+            TestBox::BuildTriangles(parameters));
 
         SECTION("Inverse Fourier number is pow(h, 2) / (alpha * dt)")
         {

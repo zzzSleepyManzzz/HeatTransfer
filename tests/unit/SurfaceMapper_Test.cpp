@@ -10,6 +10,8 @@
 #include "HeatTransfer/Solver/Discretisation/SurfaceMapper.h"
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
+#include "TestBox.h"
+
 namespace HeatTransfer::Tests
 {
     TEST_CASE("Surface mapper should put boundary conditions on the grid points of a wall")
@@ -34,7 +36,7 @@ namespace HeatTransfer::Tests
             return SurfaceMapper::Map(
                 wall,
                 {.SurfaceIds = {0, 0}, .SurfaceConditions = {boundaryCondition}},
-                Voxeliser::BuildFullMask(parameters),
+                Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters),
                 parameters,
                 materialProperties);
         };

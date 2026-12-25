@@ -29,7 +29,8 @@ namespace HeatTransfer::Tests
         HeatTransfer::Core::SimulationParameters parameters = {
             .Rows = 8, .Columns = 8, .Layers = 8, .GridSpacing = 0.01, .TimeStep = 1.0};
 
-        const auto solidMask = Voxeliser::BuildFullMask(parameters);
+        const auto solidMask =
+            Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters);
 
         const auto problem = DiscreteProblem(parameters,
                                              materialProperties,
