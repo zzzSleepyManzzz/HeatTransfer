@@ -1,7 +1,5 @@
 #include "HeatTransfer/Visualisation/PartTab.h"
 
-#include <algorithm>
-#include <cmath>
 #include <format>
 #include <vector>
 
@@ -10,6 +8,7 @@
 #include "HeatTransfer/SimulationRunner/SurfaceSplitter.h"
 
 #include "HeatTransfer/Visualisation/ConditionEditor.h"
+#include "HeatTransfer/Visualisation/OutlinePlotter.h"
 #include "HeatTransfer/Visualisation/PlotsPanel.h"
 #include "HeatTransfer/Visualisation/Theme.h"
 
@@ -135,7 +134,7 @@ namespace HeatTransfer::Visualisation
         {
             SetupAxes();
             PlotSurfaces();
-            PlotOutlines();
+            OutlinePlotter::Plot(*_partData, _setupState->SimulationConfig.Parameters.GridSpacing);
             HandleMouse();
 
             ImPlot3D::EndPlot();
@@ -166,7 +165,7 @@ namespace HeatTransfer::Visualisation
 
         auto frontFaces = mesh.BuildFrontFaces(ImPlot3D::GetCurrentPlot()->Rotation);
 
-        PlotsPanel::PlotMesh("##Surfaces", frontFaces, false);
+        PlotsPanel::PlotMesh("##Surfaces", frontFaces);
     }
 
     std::vector<ImU32> PartTab::BuildTriangleColours() const
@@ -194,81 +193,6 @@ namespace HeatTransfer::Visualisation
             return ImLerp(colour, ImVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.4f);
 
         return colour;
-    }
-
-    void PartTab::PlotOutlines()
-    {
-        const auto points = BuildOutlinePoints();
-
-        if (points.empty())
-            return;
-
-        ImPlot3DSpec spec;
-        spec.LineColor = OUTLINE_COLOUR;
-        spec.LineWeight = OUTLINE_WIDTH;
-        spec.Marker = ImPlot3DMarker_None;
-        spec.Stride = sizeof(Eigen::Vector3d);
-        spec.Flags = ImPlot3DLineFlags_Segments | ImPlot3DLineFlags_NoLegend;
-
-        ImPlot3D::PlotLine(
-            "##Outlines", &points[0].x(), &points[0].y(), &points[0].z(), (int)points.size(), spec);
-    }
-
-    std::vector<Eigen::Vector3d> PartTab::BuildOutlinePoints() const
-    {
-        const double gridSpacing = _setupState->SimulationConfig.Parameters.GridSpacing;
-        const double maxLength = VolumeMesh::ComputeMaxEdge(_partData->GetTriangles(), gridSpacing);
-
-        const auto towardsCamera = GetDirectionTowardsCamera();
-        const Eigen::Vector3d lift = OUTLINE_LIFT * maxLength * towardsCamera;
-
-        std::vector<Eigen::Vector3d> points;
-
-        for (const auto& outline : _partData->GetOutlines())
-        {
-            if (!FacesCamera(outline, towardsCamera))
-                continue;
-
-            const Eigen::Vector3d start = outline.Start / gridSpacing + lift;
-            const Eigen::Vector3d end = outline.End / gridSpacing + lift;
-            const auto pieces = CutIntoPieces(start, end, maxLength);
-
-            points.insert(points.end(), pieces.begin(), pieces.end());
-        }
-
-        return points;
-    }
-
-    Eigen::Vector3d PartTab::GetDirectionTowardsCamera()
-    {
-        const auto direction =
-            ImPlot3D::GetCurrentPlot()->Rotation.Inverse() * ImPlot3DPoint(0.0, 0.0, 1.0);
-
-        return Eigen::Vector3d(direction.x, direction.y, direction.z);
-    }
-
-    bool PartTab::FacesCamera(const PartOutline& outline, const Eigen::Vector3d& towardsCamera)
-    {
-        return outline.FirstNormal.dot(towardsCamera) > 0.0 ||
-               outline.SecondNormal.dot(towardsCamera) > 0.0;
-    }
-
-    std::vector<Eigen::Vector3d> PartTab::CutIntoPieces(const Eigen::Vector3d& start,
-                                                        const Eigen::Vector3d& end,
-                                                        double maxLength)
-    {
-        const int numPieces = std::max(1, (int)std::ceil((end - start).norm() / maxLength));
-        const Eigen::Vector3d step = (end - start) / numPieces;
-
-        std::vector<Eigen::Vector3d> points;
-
-        for (int piece = 0; piece < numPieces; piece++)
-        {
-            points.push_back(start + piece * step);
-            points.push_back(start + (piece + 1) * step);
-        }
-
-        return points;
     }
 
     void PartTab::HandleMouse()

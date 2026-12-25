@@ -4,6 +4,7 @@
 
 #include "HeatTransfer/Visualisation/ConvergencePlotsState.h"
 #include "HeatTransfer/Visualisation/IPanel.h"
+#include "HeatTransfer/Visualisation/PartData.h"
 #include "HeatTransfer/Visualisation/PartTab.h"
 #include "HeatTransfer/Visualisation/SetupState.h"
 #include "HeatTransfer/Visualisation/VolumeMeshCache.h"
@@ -19,7 +20,7 @@ namespace HeatTransfer::Visualisation
 
         static void
         SetupVolumeAxes(double xMax, double yMax, double zMax, double gridSpacing, bool resetZoom);
-        static void PlotMesh(const char* label, VolumeMesh& mesh, bool showLines);
+        static void PlotMesh(const char* label, VolumeMesh& mesh);
 
     private:
         static constexpr const char* COLOR_MAP_OPTIONS[16] = {
@@ -48,9 +49,11 @@ namespace HeatTransfer::Visualisation
 
         static constexpr const char* PLANE_LABELS[3] = {"X slice", "Y slice", "Z slice"};
         static constexpr float TIME_STEP_SLIDER_WIDTH_EMS = 16.0f;
+        static constexpr double SHARP_EDGE_ANGLE_DEGREES = 30.0;
 
         std::shared_ptr<RenderFrameData> _shownRenderFrameData;
         std::shared_ptr<const SimulationRunner::SimulationConfig> _shownSimulationConfig;
+        std::shared_ptr<PartData> _shownPartData;
 
         std::shared_ptr<SetupState> _setupState;
         std::shared_ptr<PartTab> _partTab;
