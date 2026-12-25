@@ -8,6 +8,7 @@
 
 #include <tracy/Tracy.hpp>
 
+#include "HeatTransfer/Visualisation/OutlinePlotter.h"
 #include "HeatTransfer/Visualisation/Slicer.h"
 #include "HeatTransfer/Visualisation/Theme.h"
 
@@ -50,6 +51,7 @@ namespace HeatTransfer::Visualisation
             return;
 
         _shownSimulationConfig = config;
+        _shownPartData = std::make_shared<PartData>(config->PartGeometry, SHARP_EDGE_ANGLE_DEGREES);
 
         _volumeViewState->ResetZoom = true;
     }
@@ -200,7 +202,7 @@ namespace HeatTransfer::Visualisation
 
         if (ImPlot3D::BeginPlot("## Volume",
                                 ImVec2(plotWindowWidth * 0.93, -1),
-                                ImPlot3DFlags_NoPan | ImPlot3DFlags_NoZoom))
+                                ImPlot3DFlags_NoPan | ImPlot3DFlags_NoZoom | ImPlot3DFlags_NoClip))
         {
             SetupVolumeAxes(xMax, yMax, zMax, config->Parameters.GridSpacing, state.ResetZoom);
 
@@ -214,10 +216,15 @@ namespace HeatTransfer::Visualisation
             const auto& rotation = ImPlot3D::GetCurrentPlot()->Rotation;
 
             auto partMesh = meshCache.GetPartMesh().BuildFrontFaces(rotation);
-            PlotMesh("##Part", partMesh, state.ShowLines);
+            PlotMesh("##Part", partMesh);
+
+            if (state.ShowSurface && state.ShowLines)
+            {
+                OutlinePlotter::Plot(*_shownPartData, config->Parameters.GridSpacing);
+            }
 
             // Empty when the surface is shown
-            PlotMesh("##Slices", meshCache.GetSliceMesh(), state.ShowLines);
+            PlotMesh("##Slices", meshCache.GetSliceMesh());
 
             ImPlot3D::EndPlot();
         }
@@ -322,7 +329,7 @@ namespace HeatTransfer::Visualisation
                magnitude;
     }
 
-    void PlotsPanel::PlotMesh(const char* label, VolumeMesh& mesh, bool showLines)
+    void PlotsPanel::PlotMesh(const char* label, VolumeMesh& mesh)
     {
         if (mesh.IsEmpty())
             return;
@@ -330,12 +337,8 @@ namespace HeatTransfer::Visualisation
         ImPlot3DSpec spec;
         spec.FillAlpha = 1.0f;
         spec.FillColors = mesh.GetColours().data();
-        spec.LineColor = ImVec4(0.0f, 0.0f, 0.0f, 0.3f);
         spec.Marker = ImPlot3DMarker_None;
-        spec.Flags = ImPlot3DMeshFlags_NoLegend;
-
-        if (!showLines)
-            spec.Flags |= ImPlot3DMeshFlags_NoLines;
+        spec.Flags = ImPlot3DMeshFlags_NoLegend | ImPlot3DMeshFlags_NoLines;
 
         ImPlot3D::PlotMesh(label,
                            mesh.GetXs().data(),
