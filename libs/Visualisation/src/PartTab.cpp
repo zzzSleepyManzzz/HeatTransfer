@@ -28,7 +28,6 @@ namespace HeatTransfer::Visualisation
 
     void PartTab::Render()
     {
-        UpdatePartData();
         CreateToolbar();
         CreatePartView();
         ImGui::SameLine();

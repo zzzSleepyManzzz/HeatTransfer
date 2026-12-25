@@ -67,8 +67,15 @@ namespace HeatTransfer::Visualisation
             ImGui::Dummy(ImVec2(0.0f, 10.0f));
             if (ImGui::BeginTabBar("Plot Tabs"))
             {
-                const auto partTabFlags = _setupState->PartChanged ? ImGuiTabItemFlags_SetSelected
-                                                                   : ImGuiTabItemFlags_None;
+                const bool isStartup = ImGui::IsWindowAppearing();
+
+                const auto partTabFlags = _setupState->PartChanged && !isStartup
+                                              ? ImGuiTabItemFlags_SetSelected
+                                              : ImGuiTabItemFlags_None;
+                const auto temperatureTabFlags =
+                    isStartup ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+
+                _partTab->UpdatePartData();
 
                 if (ImGui::BeginTabItem("Part", nullptr, partTabFlags))
                 {
@@ -77,7 +84,7 @@ namespace HeatTransfer::Visualisation
                     ImGui::EndTabItem();
                 }
 
-                if (ImGui::BeginTabItem("Temperature"))
+                if (ImGui::BeginTabItem("Temperature", nullptr, temperatureTabFlags))
                 {
                     CreateVolumeView(PlotField::TEMPERATURE);
 
