@@ -12,50 +12,12 @@
 
 namespace HeatTransfer::Visualisation
 {
-    PartData::PartData(const SimulationRunner::SimulationConfig& config, double splitAngleDegrees)
+    PartData::PartData(const std::vector<Core::Triangle>& partGeometry, double splitAngleDegrees)
     {
         ZoneScoped;
 
-        if (config.PartGeometry.has_value())
-        {
-            BuildPart(config.PartGeometry.value(), splitAngleDegrees);
-        }
-        else
-        {
-            BuildBox(config.Parameters);
-        }
-
+        BuildPart(partGeometry, splitAngleDegrees);
         BuildOutlines();
-    }
-
-    void PartData::BuildBox(const Core::SimulationParameters& parameters)
-    {
-        const double h = parameters.GridSpacing;
-
-        const Eigen::Vector3d corner(0.0, 0.0, 0.0);
-        const Eigen::Vector3d length((parameters.Columns - 1) * h, 0.0, 0.0);
-        const Eigen::Vector3d width(0.0, (parameters.Rows - 1) * h, 0.0);
-        const Eigen::Vector3d height(0.0, 0.0, (parameters.Layers - 1) * h);
-
-        AddBoxFace("Left", corner, height, width);
-        AddBoxFace("Right", length, width, height);
-        AddBoxFace("Top", height, length, width);
-        AddBoxFace("Bottom", corner, width, length);
-        AddBoxFace("Front", corner, length, height);
-        AddBoxFace("Back", width, height, length);
-    }
-
-    void PartData::AddBoxFace(const char* name,
-                              const Eigen::Vector3d& start,
-                              const Eigen::Vector3d& firstSide,
-                              const Eigen::Vector3d& secondSide)
-    {
-        const Eigen::Vector3d end = start + firstSide + secondSide;
-
-        _triangles.push_back({{start, start + firstSide, end}});
-        _triangles.push_back({{start, end, start + secondSide}});
-        _surfaceIds.insert(_surfaceIds.end(), 2, (int)_surfaces.size());
-        _surfaces.push_back({name, firstSide.cross(secondSide).norm()});
     }
 
     void PartData::BuildPart(const std::vector<Core::Triangle>& partGeometry,
@@ -66,25 +28,11 @@ namespace HeatTransfer::Visualisation
 
         const int numSurfaces = std::ranges::max(_surfaceIds) + 1;
 
-        const auto areas = ComputeSurfaceAreas(numSurfaces);
+        const auto areas = SimulationRunner::SurfaceSplitter::ComputeSurfaceAreas(
+            _triangles, _surfaceIds, numSurfaces);
         const auto areaVectors = ComputeSurfaceAreaVectors(numSurfaces);
 
-        const auto surfacesByAreaDescending = SortSurfacesByAreaDescending(areas);
-
-        BuildSurfaces(surfacesByAreaDescending, areas, areaVectors);
-        RenumberSurfaceIds(surfacesByAreaDescending);
-    }
-
-    std::vector<double> PartData::ComputeSurfaceAreas(int numSurfaces) const
-    {
-        std::vector<double> areas(numSurfaces, 0.0);
-
-        for (std::size_t t = 0; t < _triangles.size(); t++)
-        {
-            areas[_surfaceIds[t]] += ComputeAreaVector(_triangles[t]).norm();
-        }
-
-        return areas;
+        BuildSurfaces(areas, areaVectors);
     }
 
     std::vector<Eigen::Vector3d> PartData::ComputeSurfaceAreaVectors(int numSurfaces) const
@@ -106,33 +54,15 @@ namespace HeatTransfer::Visualisation
         return 0.5 * (b - a).cross(c - a);
     }
 
-    std::vector<int> PartData::SortSurfacesByAreaDescending(const std::vector<double>& areas)
-    {
-        std::vector<int> surfacesByAreaDescending;
-
-        for (int surfaceId = 0; surfaceId < (int)areas.size(); surfaceId++)
-        {
-            surfacesByAreaDescending.push_back(surfaceId);
-        }
-
-        const auto isLarger = [&](int first, int second) { return areas[first] > areas[second]; };
-
-        std::ranges::stable_sort(surfacesByAreaDescending, isLarger);
-
-        return surfacesByAreaDescending;
-    }
-
-    void PartData::BuildSurfaces(const std::vector<int>& surfacesByAreaDescending,
-                                 const std::vector<double>& areas,
+    void PartData::BuildSurfaces(const std::vector<double>& areas,
                                  const std::vector<Eigen::Vector3d>& areaVectors)
     {
-        for (int rank = 0; rank < (int)surfacesByAreaDescending.size(); rank++)
+        for (int surfaceId = 0; surfaceId < (int)areas.size(); surfaceId++)
         {
-            const int surfaceId = surfacesByAreaDescending[rank];
             const double area = areas[surfaceId];
             const auto direction = DescribeDirection(areaVectors[surfaceId], area);
 
-            _surfaces.push_back({std::format("{} ({})", rank + 1, direction), area});
+            _surfaces.push_back({std::format("{} ({})", surfaceId + 1, direction), area});
         }
     }
 
@@ -151,21 +81,6 @@ namespace HeatTransfer::Visualisation
             return normal.z() > 0.0 ? "top" : "bottom";
 
         return "angled";
-    }
-
-    void PartData::RenumberSurfaceIds(const std::vector<int>& surfacesByAreaDescending)
-    {
-        std::vector<int> newSurfaceIds(surfacesByAreaDescending.size());
-
-        for (int newSurfaceId = 0; newSurfaceId < (int)newSurfaceIds.size(); newSurfaceId++)
-        {
-            newSurfaceIds[surfacesByAreaDescending[newSurfaceId]] = newSurfaceId;
-        }
-
-        for (int& surfaceId : _surfaceIds)
-        {
-            surfaceId = newSurfaceIds[surfaceId];
-        }
     }
 
     void PartData::BuildOutlines()

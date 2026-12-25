@@ -12,6 +12,10 @@ add_executable(unit_tests
     unit/SurfaceMapper_Test.cpp
 )
 
+target_include_directories(unit_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
 target_link_libraries(unit_tests
     PRIVATE Catch2::Catch2WithMain
     HeatTransfer::Core
@@ -29,6 +33,10 @@ add_executable(integration_tests
     integration/SolverRelativePerformance_Test.cpp
     integration/TransientSimulation_Test.cpp
     integration/SurfaceBoundaryConditions_Test.cpp
+)
+
+target_include_directories(integration_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 target_link_libraries(integration_tests

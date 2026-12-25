@@ -19,7 +19,7 @@ namespace HeatTransfer::Solver
                      const Core::MaterialProperties& materialProperties,
                      const Core::BoundaryConditions& boundaryCondition,
                      const std::optional<Core::InitialConditions>& initialConditions,
-                     const std::optional<std::vector<Core::Triangle>>& partGeometry)
+                     const std::vector<Core::Triangle>& partGeometry)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
         , _boundaryCondition(boundaryCondition)
@@ -53,9 +53,8 @@ namespace HeatTransfer::Solver
 
         geometry->ApplyFixedTemperatures(*_temperatureTensor);
 
-        _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
-                                                 *_solidMask,
-                                                 geometry->BuildSurfaceConductance());
+        _system = std::make_shared<SystemMatrix>(
+            geometry->GetFixedTemperatureMask(), *_solidMask, geometry->GetSurfaceConductance());
         _rhs = geometry->BuildSteadyStateRhs();
 
         Initialise();
@@ -65,10 +64,7 @@ namespace HeatTransfer::Solver
 
     Core::Tensor3d ISolver::BuildSolidMask() const
     {
-        if (!_partGeometry.has_value())
-            return Voxeliser::BuildFullMask(_parameters);
-
-        return Voxeliser::BuildSolidMask(_partGeometry.value(), _parameters);
+        return Voxeliser::BuildSolidMask(_partGeometry, _parameters);
     }
 
     void ISolver::ComputeTransientSimulation(std::stop_token stopToken,
@@ -97,9 +93,9 @@ namespace HeatTransfer::Solver
 
         geometry->ApplyFixedTemperatures(*_temperatureTensor);
 
-        _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
+        _system = std::make_shared<SystemMatrix>(geometry->GetFixedTemperatureMask(),
                                                  *_solidMask,
-                                                 geometry->BuildSurfaceConductance(),
+                                                 geometry->GetSurfaceConductance(),
                                                  geometry->BuildInverseFourierNumber());
 
         const auto steadyStateRhs = geometry->BuildSteadyStateRhs();

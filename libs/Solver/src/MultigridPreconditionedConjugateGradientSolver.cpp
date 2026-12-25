@@ -14,7 +14,7 @@ namespace HeatTransfer::Solver
         const Core::MaterialProperties& materialProperties,
         const Core::BoundaryConditions& boundaryCondition,
         const std::optional<Core::InitialConditions>& initialConditions,
-        const std::optional<std::vector<Core::Triangle>>& partGeometry)
+        const std::vector<Core::Triangle>& partGeometry)
         : ISolver(
               parameters, materialProperties, boundaryCondition, initialConditions, partGeometry)
         , _preconditioner(std::make_shared<MultigridPreconditioner>(

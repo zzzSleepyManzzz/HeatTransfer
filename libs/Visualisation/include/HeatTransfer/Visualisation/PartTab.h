@@ -5,10 +5,10 @@
 #include <string>
 
 #include "HeatTransfer/Visualisation/ConsoleLogger.h"
+#include "HeatTransfer/Visualisation/PartConditions.h"
 #include "HeatTransfer/Visualisation/PartData.h"
 #include "HeatTransfer/Visualisation/PartViewState.h"
 #include "HeatTransfer/Visualisation/SetupState.h"
-#include "HeatTransfer/Visualisation/SurfaceConditions.h"
 #include "HeatTransfer/Visualisation/VolumeMesh.h"
 
 namespace HeatTransfer::Visualisation
@@ -29,27 +29,17 @@ namespace HeatTransfer::Visualisation
         static constexpr ImVec4 SELECTED_COLOUR = {1.0f, 0.82f, 0.25f, 1.0f};
         static constexpr ImVec4 OUTLINE_COLOUR = {0.07f, 0.08f, 0.09f, 1.0f};
 
-        static constexpr const char* FACE_NAMES[6] = {
-            "left", "right", "top", "bottom", "front", "back"};
-
-        static constexpr const char* LETTER_NAMES[2] = {"H", "T"};
-
         std::shared_ptr<ConsoleLogger> _logger;
         std::shared_ptr<SetupState> _setupState;
         std::shared_ptr<PartViewState> _state;
         std::shared_ptr<PartData> _partData;
-        std::shared_ptr<SurfaceConditions> _surfaceConditions;
-
-        bool HasPart() const;
+        std::shared_ptr<PartConditions> _partConditions;
 
         void UpdatePartData();
         void StartNewPart();
         void SplitPart();
-        void ResetSurfaceConditions();
+        void ResetPartConditions();
         void UpdateBoundaryConditions();
-        void UpdatePartSurfaces();
-        void UpdateBoxFaces();
-        void ResizeBox();
 
         void CreateToolbar();
         void CreateSplitAngleSlider();
@@ -91,8 +81,6 @@ namespace HeatTransfer::Visualisation
         void UseDefaultForSelection();
         void FinishEditing();
         void EditOtherSurfaces();
-        void EditLetters();
-        void EditLetter(Core::LetterPatch& letter);
         void EditInitialConditions();
 
         std::string DescribeCondition(int surfaceId) const;

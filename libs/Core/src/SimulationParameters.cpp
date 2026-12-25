@@ -15,7 +15,7 @@ namespace HeatTransfer::Core
                 .ErrorTrackingMetric = Core::TrackingMetric::MAX,
                 .Smoother = Core::Smoother::RED_BLACK_SOR,
                 .GridSpacing = 0.01,
-                .TimeStep = 100.0,
-                .NumberOfTimeSteps = 10};
+                .TimeStep = 0.01,
+                .NumberOfTimeSteps = 100};
     }
 }

@@ -48,9 +48,6 @@ namespace HeatTransfer::Visualisation
 
         static constexpr const char* PLANE_LABELS[3] = {"X slice", "Y slice", "Z slice"};
 
-        static constexpr const char* FACE_LABELS[6] = {
-            "##Left", "##Right", "##Top", "##Bottom", "##Front", "##Back"};
-
         std::shared_ptr<RenderFrameData> _shownRenderFrameData;
         std::shared_ptr<const SimulationRunner::SimulationConfig> _shownSimulationConfig;
 

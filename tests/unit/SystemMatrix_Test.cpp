@@ -8,6 +8,8 @@
 #include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
+#include "TestBox.h"
+
 namespace HeatTransfer::Tests
 {
     TEST_CASE("System matrix should add the heat capacity to the diagonal")
@@ -16,8 +18,10 @@ namespace HeatTransfer::Tests
         using HeatTransfer::Solver::SystemMatrix;
         using HeatTransfer::Solver::Voxeliser;
 
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
+        HeatTransfer::Core::BoundaryConditions boundaryCondition = TestBox::BuildBoundaryConditions(
+            HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+            HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+            HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -27,11 +31,14 @@ namespace HeatTransfer::Tests
 
         const auto solidMask = Voxeliser::BuildFullMask(parameters);
 
-        const auto geometry =
-            Geometry(parameters, materialProperties, boundaryCondition, solidMask);
+        const auto geometry = Geometry(parameters,
+                                       materialProperties,
+                                       boundaryCondition,
+                                       solidMask,
+                                       TestBox::BuildTriangles(parameters));
 
-        const auto fixedTemperatureMask = geometry.BuildFixedTemperatureMask();
-        const auto surfaceConductance = geometry.BuildSurfaceConductance();
+        const auto fixedTemperatureMask = geometry.GetFixedTemperatureMask();
+        const auto surfaceConductance = geometry.GetSurfaceConductance();
         const auto heatCapacity = geometry.BuildHeatCapacity();
 
         const auto steadyState = SystemMatrix(fixedTemperatureMask, solidMask, surfaceConductance);

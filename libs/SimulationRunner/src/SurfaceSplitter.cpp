@@ -14,6 +14,23 @@ namespace HeatTransfer::SimulationRunner
     {
         ZoneScoped;
 
+        auto surfaceIds = GroupTrianglesIntoSurfaces(triangles, splitAngleDegrees);
+        const int numSurfaces = std::ranges::max(surfaceIds) + 1;
+
+        const auto areas = ComputeSurfaceAreas(triangles, surfaceIds, numSurfaces);
+        const auto surfacesByAreaDescending = SortSurfacesByAreaDescending(areas);
+
+        RenumberSurfaceIds(surfacesByAreaDescending, surfaceIds);
+
+        return surfaceIds;
+    }
+
+    std::vector<int>
+    SurfaceSplitter::GroupTrianglesIntoSurfaces(const std::vector<Core::Triangle>& triangles,
+                                                double splitAngleDegrees)
+    {
+        // Group triangles that have angles below the split angle
+
         const auto normals = BuildNormals(triangles);
         const auto neighbours = BuildNeighbours(triangles);
 
@@ -111,5 +128,54 @@ namespace HeatTransfer::SimulationRunner
         const double cosine = std::clamp(firstNormal.dot(secondNormal), -1.0, 1.0);
 
         return std::acos(cosine) * 180.0 / std::numbers::pi;
+    }
+
+    std::vector<double>
+    SurfaceSplitter::ComputeSurfaceAreas(const std::vector<Core::Triangle>& triangles,
+                                         const std::vector<int>& surfaceIds,
+                                         int numSurfaces)
+    {
+        std::vector<double> areas(numSurfaces, 0.0);
+
+        for (std::size_t t = 0; t < triangles.size(); t++)
+        {
+            const auto& [a, b, c] = triangles[t].Vertices;
+
+            areas[surfaceIds[t]] += 0.5 * (b - a).cross(c - a).norm();
+        }
+
+        return areas;
+    }
+
+    std::vector<int> SurfaceSplitter::SortSurfacesByAreaDescending(const std::vector<double>& areas)
+    {
+        std::vector<int> surfacesByAreaDescending;
+
+        for (int surfaceId = 0; surfaceId < (int)areas.size(); surfaceId++)
+        {
+            surfacesByAreaDescending.push_back(surfaceId);
+        }
+
+        const auto isLarger = [&](int first, int second) { return areas[first] > areas[second]; };
+
+        std::ranges::stable_sort(surfacesByAreaDescending, isLarger);
+
+        return surfacesByAreaDescending;
+    }
+
+    void SurfaceSplitter::RenumberSurfaceIds(const std::vector<int>& surfacesByAreaDescending,
+                                             std::vector<int>& surfaceIds)
+    {
+        std::vector<int> newSurfaceIds(surfacesByAreaDescending.size());
+
+        for (int newSurfaceId = 0; newSurfaceId < (int)newSurfaceIds.size(); newSurfaceId++)
+        {
+            newSurfaceIds[surfacesByAreaDescending[newSurfaceId]] = newSurfaceId;
+        }
+
+        for (int& surfaceId : surfaceIds)
+        {
+            surfaceId = newSurfaceIds[surfaceId];
+        }
     }
 }

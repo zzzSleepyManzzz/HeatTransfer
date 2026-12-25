@@ -12,7 +12,7 @@ namespace HeatTransfer::Visualisation
         int TemperatureColorMap = 9; // Jet by default
         int ResidualColorMap = 9;
 
-        bool ShowOuterFaces = true;
+        bool ShowSurface = true;
 
         std::array<bool, 3> ShowPlane = {false, false, false};
         std::array<int, 3> PlaneIndex = {-1, -1, -1};

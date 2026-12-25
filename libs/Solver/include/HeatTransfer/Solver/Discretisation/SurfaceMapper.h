@@ -2,9 +2,9 @@
 
 #include <vector>
 
+#include "HeatTransfer/Core/BoundaryConditions.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
-#include "HeatTransfer/Core/SurfaceBoundaryConditions.h"
 #include "HeatTransfer/Core/Tensor3d.h"
 #include "HeatTransfer/Core/Triangle.h"
 
@@ -18,7 +18,7 @@ namespace HeatTransfer::Solver
         SurfaceMapper() = delete;
 
         static SurfaceTerms Map(const std::vector<Core::Triangle>& triangles,
-                                const Core::SurfaceBoundaryConditions& boundaryConditions,
+                                const Core::BoundaryConditions& boundaryConditions,
                                 const Core::Tensor3d& solidMask,
                                 const Core::SimulationParameters& parameters,
                                 const Core::MaterialProperties& materialProperties);

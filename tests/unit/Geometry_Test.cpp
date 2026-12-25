@@ -8,6 +8,8 @@
 #include "HeatTransfer/Solver/Discretisation/Geometry.h"
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
+#include "TestBox.h"
+
 namespace HeatTransfer::Tests
 {
     TEST_CASE("Geometry should build the transient terms")
@@ -16,8 +18,10 @@ namespace HeatTransfer::Tests
         using HeatTransfer::Solver::Geometry;
         using HeatTransfer::Solver::Voxeliser;
 
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
+        HeatTransfer::Core::BoundaryConditions boundaryCondition = TestBox::BuildBoundaryConditions(
+            HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+            HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+            HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties = {
             .ThermalConductivity = 2.0, .Density = 1.0, .SpecificHeatCapacity = 4.0};
@@ -28,7 +32,8 @@ namespace HeatTransfer::Tests
         const auto geometry = Geometry(parameters,
                                        materialProperties,
                                        boundaryCondition,
-                                       Voxeliser::BuildFullMask(parameters));
+                                       Voxeliser::BuildFullMask(parameters),
+                                       TestBox::BuildTriangles(parameters));
 
         SECTION("Inverse Fourier number is pow(h, 2) / (alpha * dt)")
         {
