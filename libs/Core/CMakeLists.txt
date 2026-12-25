@@ -1,10 +1,9 @@
 add_library(Core
     src/BoundaryConditions.cpp
-    src/FaceBoundaryCondition.cpp
-    src/Glyph.cpp
     src/InitialConditions.cpp
     src/MaterialProperties.cpp
     src/SimulationParameters.cpp
+    src/SurfaceCondition.cpp
     src/Tensor3dMapper.cpp
     src/Tensor3dSampler.cpp
     src/Tensor3dStatistics.cpp

@@ -135,11 +135,11 @@ namespace HeatTransfer::Visualisation
         ImGui::Checkbox("Show lines", &state.ShowLines);
 
         ImGui::SameLine();
-        ImGui::Checkbox("Show surface", &state.ShowOuterFaces);
+        ImGui::Checkbox("Show surface", &state.ShowSurface);
 
         // One checkbox and slider per slicing plane, disabled while the surface hides the slices
 
-        ImGui::BeginDisabled(state.ShowOuterFaces);
+        ImGui::BeginDisabled(state.ShowSurface);
 
         for (int axis = 0; axis < 3; axis++)
         {
@@ -187,33 +187,14 @@ namespace HeatTransfer::Visualisation
             // Back-face culling. ImPlot3D has no depth buffer, it draws triangles sorted by the
             // depth of their centre, which gets the order wrong where a hidden face meets a
             // visible one. A face is visible when its outward normal points towards the camera,
-            // i.e. has a positive depth after the plot rotation. Visible faces of a box never
-            // overlap on screen, so they can be drawn in any order
-
-            // Ordered as Core::Faces::ALL (left, right, top, bottom, front, back)
-            const std::array<ImPlot3DPoint, 6> outwardNormals = {ImPlot3DPoint(-1, 0, 0),
-                                                                 ImPlot3DPoint(1, 0, 0),
-                                                                 ImPlot3DPoint(0, 0, 1),
-                                                                 ImPlot3DPoint(0, 0, -1),
-                                                                 ImPlot3DPoint(0, -1, 0),
-                                                                 ImPlot3DPoint(0, 1, 0)};
+            // i.e. has a positive depth after the plot rotation
 
             const auto& rotation = ImPlot3D::GetCurrentPlot()->Rotation;
-
-            auto& faceMeshes = meshCache.GetFaceMeshes();
-
-            for (std::size_t i = 0; i < faceMeshes.size(); i++)
-            {
-                const bool facesCamera = (rotation * outwardNormals[i]).z > 0.0;
-
-                if (facesCamera)
-                    PlotMesh(FACE_LABELS[i], faceMeshes[i], state.ShowLines);
-            }
 
             auto partMesh = meshCache.GetPartMesh().BuildFrontFaces(rotation);
             PlotMesh("##Part", partMesh, state.ShowLines);
 
-            // Empty when outer faces are shown
+            // Empty when the surface is shown
             PlotMesh("##Slices", meshCache.GetSliceMesh(), state.ShowLines);
 
             ImPlot3D::EndPlot();

@@ -10,11 +10,13 @@
 #include "HeatTransfer/Solver/Discretisation/SurfaceMapper.h"
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
+#include "TestBox.h"
+
 namespace HeatTransfer::Tests
 {
     TEST_CASE("Surface mapper should put boundary conditions on the grid points of a wall")
     {
-        using HeatTransfer::Core::FaceBoundaryCondition;
+        using HeatTransfer::Core::SurfaceCondition;
         using HeatTransfer::Core::Tensor3dMapper;
         using HeatTransfer::Core::Triangle;
         using HeatTransfer::Solver::SurfaceMapper;
@@ -29,19 +31,20 @@ namespace HeatTransfer::Tests
 
         HeatTransfer::Core::MaterialProperties materialProperties = {.ThermalConductivity = 1.0};
 
-        auto map = [&](const FaceBoundaryCondition& boundaryCondition)
+        auto map = [&](const SurfaceCondition& surfaceCondition)
         {
-            return SurfaceMapper::Map(wall,
-                                      {.SurfaceIds = {0, 0}, .Surfaces = {boundaryCondition}},
-                                      Voxeliser::BuildFullMask(parameters),
-                                      parameters,
-                                      materialProperties);
+            return SurfaceMapper::Map(
+                wall,
+                {.SurfaceIds = {0, 0}, .SurfaceConditions = {surfaceCondition}},
+                Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters),
+                parameters,
+                materialProperties);
         };
 
         SECTION("Convection")
         {
             // Bi = h_coeff * h / k_coeff = 10 * 0.1 / 1 = 1, over 100 cells
-            const auto surfaceTerms = map(FaceBoundaryCondition::Convection(10.0, 300.0));
+            const auto surfaceTerms = map(SurfaceCondition::Convection(10.0, 300.0));
 
             REQUIRE(Tensor3dMapper::AsVector(surfaceTerms.Conductance).sum() ==
                     Catch::Approx(100.0));
@@ -49,7 +52,7 @@ namespace HeatTransfer::Tests
 
         SECTION("Fixed temperature")
         {
-            const auto surfaceTerms = map(FaceBoundaryCondition::FixedTemperature(350.0));
+            const auto surfaceTerms = map(SurfaceCondition::FixedTemperature(350.0));
 
             REQUIRE(surfaceTerms.FixedTemperatures(5, 10, 5) == 350.0); // On the wall
             REQUIRE(surfaceTerms.FixedTemperatures(5, 5, 5) == 0.0);    // Middle of the cube

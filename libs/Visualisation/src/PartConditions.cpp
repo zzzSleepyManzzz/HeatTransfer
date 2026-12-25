@@ -1,25 +1,17 @@
-#include "HeatTransfer/Visualisation/SurfaceConditions.h"
+#include "HeatTransfer/Visualisation/PartConditions.h"
 
 #include <optional>
 
-#include "HeatTransfer/Core/Faces.h"
-
 namespace HeatTransfer::Visualisation
 {
-    void SurfaceConditions::ResetForPart()
+    void PartConditions::ResetForPart(const Core::BoundaryConditions& boundaryConditions)
     {
         _conditions.clear();
-        _defaultCondition = Core::FaceBoundaryCondition::Convection(10.0, 300.0);
-    }
+        _defaultCondition = Core::SurfaceCondition::Default();
 
-    void SurfaceConditions::ResetForBox(const Core::BoundaryConditions& boundaryConditions)
-    {
-        _conditions.clear();
-        _defaultCondition = Core::FaceBoundaryCondition::Insulated();
-
-        for (std::size_t i = 0; i < Core::Faces::ALL.size(); i++)
+        for (std::size_t i = 0; i < boundaryConditions.SurfaceConditions.size(); i++)
         {
-            const auto& condition = boundaryConditions.GetFace(Core::Faces::ALL[i]);
+            const auto& condition = boundaryConditions.SurfaceConditions[i];
 
             if (condition != _defaultCondition)
             {
@@ -28,22 +20,35 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    bool SurfaceConditions::IsSet(int surfaceId) const
+    bool PartConditions::IsSet(int surfaceId) const
     {
         return _conditions.contains(surfaceId);
     }
 
-    const Core::FaceBoundaryCondition& SurfaceConditions::Get(int surfaceId) const
+    const Core::SurfaceCondition& PartConditions::Get(int surfaceId) const
     {
         return IsSet(surfaceId) ? _conditions.at(surfaceId) : _defaultCondition;
     }
 
-    Core::FaceBoundaryCondition& SurfaceConditions::GetDefault()
+    Core::SurfaceCondition& PartConditions::GetDefault()
     {
         return _defaultCondition;
     }
 
-    std::vector<int> SurfaceConditions::GetSetSurfaceIds() const
+    Core::BoundaryConditions PartConditions::BuildBoundaryConditions(const PartData& partData) const
+    {
+        Core::BoundaryConditions boundaryConditions;
+        boundaryConditions.SurfaceIds = partData.GetSurfaceIds();
+
+        for (int surfaceId = 0; surfaceId < (int)partData.GetSurfaces().size(); surfaceId++)
+        {
+            boundaryConditions.SurfaceConditions.push_back(Get(surfaceId));
+        }
+
+        return boundaryConditions;
+    }
+
+    std::vector<int> PartConditions::GetSetSurfaceIds() const
     {
         std::vector<int> surfaceIds;
 
@@ -55,8 +60,8 @@ namespace HeatTransfer::Visualisation
         return surfaceIds;
     }
 
-    void SurfaceConditions::Set(const std::set<int>& surfaceIds,
-                                const Core::FaceBoundaryCondition& condition)
+    void PartConditions::Set(const std::set<int>& surfaceIds,
+                             const Core::SurfaceCondition& condition)
     {
         for (const int surfaceId : surfaceIds)
         {
@@ -64,7 +69,7 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    void SurfaceConditions::UseDefault(const std::set<int>& surfaceIds)
+    void PartConditions::UseDefault(const std::set<int>& surfaceIds)
     {
         for (const int surfaceId : surfaceIds)
         {
@@ -72,8 +77,8 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    int SurfaceConditions::MoveToNewSurfaces(const std::vector<int>& oldSurfaceIds,
-                                             const std::vector<int>& newSurfaceIds)
+    int PartConditions::MoveToNewSurfaces(const std::vector<int>& oldSurfaceIds,
+                                          const std::vector<int>& newSurfaceIds)
     {
         const auto newConditions = MapToNewSurfaces(oldSurfaceIds, newSurfaceIds);
         const auto mixedSurfaceIds = FindMixedSurfaces(oldSurfaceIds, newSurfaceIds, newConditions);
@@ -83,9 +88,9 @@ namespace HeatTransfer::Visualisation
         return (int)mixedSurfaceIds.size();
     }
 
-    SurfaceConditions::OptionalConditions
-    SurfaceConditions::MapToNewSurfaces(const std::vector<int>& oldSurfaceIds,
-                                        const std::vector<int>& newSurfaceIds) const
+    PartConditions::OptionalConditions
+    PartConditions::MapToNewSurfaces(const std::vector<int>& oldSurfaceIds,
+                                     const std::vector<int>& newSurfaceIds) const
     {
         OptionalConditions newConditions;
 
@@ -97,10 +102,9 @@ namespace HeatTransfer::Visualisation
         return newConditions;
     }
 
-    std::set<int>
-    SurfaceConditions::FindMixedSurfaces(const std::vector<int>& oldSurfaceIds,
-                                         const std::vector<int>& newSurfaceIds,
-                                         const OptionalConditions& newConditions) const
+    std::set<int> PartConditions::FindMixedSurfaces(const std::vector<int>& oldSurfaceIds,
+                                                    const std::vector<int>& newSurfaceIds,
+                                                    const OptionalConditions& newConditions) const
     {
         std::set<int> mixedSurfaceIds;
 
@@ -115,8 +119,7 @@ namespace HeatTransfer::Visualisation
         return mixedSurfaceIds;
     }
 
-    std::optional<Core::FaceBoundaryCondition>
-    SurfaceConditions::FindSetCondition(int surfaceId) const
+    std::optional<Core::SurfaceCondition> PartConditions::FindSetCondition(int surfaceId) const
     {
         if (!IsSet(surfaceId))
             return std::nullopt;
@@ -124,8 +127,8 @@ namespace HeatTransfer::Visualisation
         return _conditions.at(surfaceId);
     }
 
-    void SurfaceConditions::SetUnmixedConditions(const OptionalConditions& newConditions,
-                                                 const std::set<int>& mixedSurfaceIds)
+    void PartConditions::SetUnmixedConditions(const OptionalConditions& newConditions,
+                                              const std::set<int>& mixedSurfaceIds)
     {
         _conditions.clear();
 

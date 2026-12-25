@@ -1,7 +1,5 @@
 #include "HeatTransfer/Visualisation/VolumeMeshCache.h"
 
-#include <utility>
-
 #include <tracy/Tracy.hpp>
 
 #include "HeatTransfer/Visualisation/Slicer.h"
@@ -13,9 +11,9 @@ namespace HeatTransfer::Visualisation
                                  PlotField field,
                                  const VolumeViewState& state)
     {
-        // Slices the 6 outer faces and up to 3 planes, downsamples them, and builds coloured meshes
-        // With a part, its triangles are coloured instead of the outer faces
-        // Only rebuilds on a new result or a change to the time step, colour map, planes or faces
+        // Slices up to 3 planes, downsamples them, and builds coloured meshes
+        // When the surface is shown, the part's triangles are coloured instead of the planes
+        // Only rebuilds on a new result or a change to the time step, colour map, planes or surface
 
         const auto& fieldValues = data->GetField(field);
         const int colormap =
@@ -29,8 +27,8 @@ namespace HeatTransfer::Visualisation
 
         const bool upToDate = _source == data && _timeStep == data->GetTimeStep() &&
                               _field == field && _showPlane == state.ShowPlane &&
-                              _planeIndex == planeIndex &&
-                              _showOuterFaces == state.ShowOuterFaces && _colorMap == colormap;
+                              _planeIndex == planeIndex && _showSurface == state.ShowSurface &&
+                              _colorMap == colormap;
 
         if (upToDate)
             return;
@@ -63,7 +61,7 @@ namespace HeatTransfer::Visualisation
 
         for (int axis = 0; axis < 3; axis++)
         {
-            if (state.ShowPlane[axis] && !state.ShowOuterFaces)
+            if (state.ShowPlane[axis] && !state.ShowSurface)
             {
                 const int targetNumPoints =
                     (int)((double)PLANE_POINTS * numPlanePoints[axis] / numShownPoints);
@@ -75,13 +73,11 @@ namespace HeatTransfer::Visualisation
             }
         }
 
-        const auto& partGeometry = config->PartGeometry;
-
         _partMesh.Clear();
 
-        if (state.ShowOuterFaces && partGeometry.has_value())
+        if (state.ShowSurface)
         {
-            _partMesh.AddPart(partGeometry.value(),
+            _partMesh.AddPart(config->PartGeometry,
                               config->Parameters.GridSpacing,
                               fieldValues,
                               data->GetPointMask(),
@@ -90,38 +86,13 @@ namespace HeatTransfer::Visualisation
                               colormap);
         }
 
-        // The outer faces, ordered as Core::Faces::ALL (left, right, top, bottom, front, back)
-        const std::array<std::pair<SliceAxis, int>, 6> faces = {
-            std::pair{SliceAxis::X, 0},
-            std::pair{SliceAxis::X, Slicer::AxisSize(fieldValues, SliceAxis::X) - 1},
-            std::pair{SliceAxis::Z, Slicer::AxisSize(fieldValues, SliceAxis::Z) - 1},
-            std::pair{SliceAxis::Z, 0},
-            std::pair{SliceAxis::Y, 0},
-            std::pair{SliceAxis::Y, Slicer::AxisSize(fieldValues, SliceAxis::Y) - 1}};
-
-        for (std::size_t i = 0; i < faces.size(); i++)
-        {
-            _faceMeshes[i].Clear();
-
-            if (state.ShowOuterFaces && !partGeometry.has_value())
-            {
-                _faceMeshes[i].AddSlice(
-                    slice(faces[i].first, faces[i].second, FACE_POINTS), tMin, tMax, colormap);
-            }
-        }
-
         _source = data;
         _timeStep = data->GetTimeStep();
         _field = field;
         _showPlane = state.ShowPlane;
         _planeIndex = planeIndex;
-        _showOuterFaces = state.ShowOuterFaces;
+        _showSurface = state.ShowSurface;
         _colorMap = colormap;
-    }
-
-    std::array<VolumeMesh, 6>& VolumeMeshCache::GetFaceMeshes()
-    {
-        return _faceMeshes;
     }
 
     VolumeMesh& VolumeMeshCache::GetPartMesh()

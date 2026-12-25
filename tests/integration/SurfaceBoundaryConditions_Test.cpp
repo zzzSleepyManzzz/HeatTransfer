@@ -14,7 +14,7 @@ namespace HeatTransfer::Tests
 {
     TEST_CASE("Cube with a fixed temperature on the left and a heat flux on the right")
     {
-        using HeatTransfer::Core::FaceBoundaryCondition;
+        using HeatTransfer::Core::SurfaceCondition;
         using HeatTransfer::Core::Triangle;
         using HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver;
 
@@ -40,12 +40,11 @@ namespace HeatTransfer::Tests
 
         HeatTransfer::Core::MaterialProperties materialProperties = {.ThermalConductivity = 10.0};
 
-        HeatTransfer::Core::BoundaryConditions boundaryConditions;
-        boundaryConditions.PartSurfaces = {
+        HeatTransfer::Core::BoundaryConditions boundaryConditions = {
             .SurfaceIds = {0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2},
-            .Surfaces = {FaceBoundaryCondition::FixedTemperature(300),
-                         FaceBoundaryCondition::HeatFluxIn(1000),
-                         FaceBoundaryCondition::Insulated()}};
+            .SurfaceConditions = {SurfaceCondition::FixedTemperature(300),
+                                  SurfaceCondition::HeatFluxIn(1000),
+                                  SurfaceCondition::Insulated()}};
 
         MultigridPreconditionedConjugateGradientSolver solver(
             parameters, materialProperties, boundaryConditions, std::nullopt, cube);

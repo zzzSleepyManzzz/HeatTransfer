@@ -17,6 +17,6 @@ namespace HeatTransfer::SimulationRunner
         HeatTransfer::Core::MaterialProperties MaterialProperties;
         HeatTransfer::Core::BoundaryConditions BoundaryConditions;
         std::optional<HeatTransfer::Core::InitialConditions> InitialConditions;
-        std::optional<std::vector<HeatTransfer::Core::Triangle>> PartGeometry;
+        std::vector<HeatTransfer::Core::Triangle> PartGeometry;
     };
 }

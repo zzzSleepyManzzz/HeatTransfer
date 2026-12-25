@@ -1,5 +1,6 @@
 #include <catch2/catch_all.hpp>
 #include <memory>
+#include <optional>
 #include <stop_token>
 #include <vector>
 
@@ -11,12 +12,17 @@
 
 #include "HeatTransfer/Solver/MultigridPreconditionedConjugateGradientSolver.h"
 
+#include "TestBox.h"
+
 namespace HeatTransfer::Tests
 {
     TEST_CASE("Transient simulation stores a snapshot for each time step")
     {
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -37,7 +43,11 @@ namespace HeatTransfer::Tests
 
         auto solver =
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters, materialProperties, boundaryCondition, initialConditions);
+                parameters,
+                materialProperties,
+                boundaryConditions,
+                initialConditions,
+                TestBox::BuildTriangles(parameters));
 
         solver->ComputeTransientSimulation();
 
@@ -58,8 +68,8 @@ namespace HeatTransfer::Tests
             const auto& initialTemperature = *temperatureSnapshots.front();
 
             REQUIRE(initialTemperature(10, 10, 10) == initialConditions.Temperature);
-            REQUIRE(initialTemperature(10, 0, 10) == boundaryCondition.Left.Temperature);
-            REQUIRE(initialTemperature(10, 19, 10) == boundaryCondition.Right.Temperature);
+            REQUIRE(initialTemperature(10, 0, 10) == 350.0);
+            REQUIRE(initialTemperature(10, 19, 10) == 250.0);
         }
 
         SECTION("First residual snapshot is zero")
@@ -82,8 +92,11 @@ namespace HeatTransfer::Tests
 
     TEST_CASE("Transient simulation calls back after each time step")
     {
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -104,7 +117,11 @@ namespace HeatTransfer::Tests
 
         auto solver =
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters, materialProperties, boundaryCondition, initialConditions);
+                parameters,
+                materialProperties,
+                boundaryConditions,
+                initialConditions,
+                TestBox::BuildTriangles(parameters));
 
         std::vector<int> timeSteps;
 
@@ -140,13 +157,11 @@ namespace HeatTransfer::Tests
     {
         // Every boundary is in equilibrium with the initial temperature, so nothing should change
 
-        HeatTransfer::Core::BoundaryConditions boundaryCondition = {
-            .Left = HeatTransfer::Core::FaceBoundaryCondition::FixedTemperature(300.0),
-            .Right = HeatTransfer::Core::FaceBoundaryCondition::FixedTemperature(300.0),
-            .Top = HeatTransfer::Core::FaceBoundaryCondition::Convection(10.0, 300.0),
-            .Bottom = HeatTransfer::Core::FaceBoundaryCondition::Insulated(),
-            .Front = HeatTransfer::Core::FaceBoundaryCondition::Insulated(),
-            .Back = HeatTransfer::Core::FaceBoundaryCondition::Insulated()};
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(300.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(300.0),
+                HeatTransfer::Core::SurfaceCondition::Convection(10.0, 300.0));
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -166,7 +181,11 @@ namespace HeatTransfer::Tests
 
         auto solver =
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters, materialProperties, boundaryCondition, initialConditions);
+                parameters,
+                materialProperties,
+                boundaryConditions,
+                initialConditions,
+                TestBox::BuildTriangles(parameters));
 
         solver->ComputeTransientSimulation();
 
@@ -178,8 +197,11 @@ namespace HeatTransfer::Tests
 
     TEST_CASE("Transient simulation with a very large time step gives the steady state")
     {
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -200,11 +222,19 @@ namespace HeatTransfer::Tests
 
         auto steadyStateSolver =
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters, materialProperties, boundaryCondition);
+                parameters,
+                materialProperties,
+                boundaryConditions,
+                std::nullopt,
+                TestBox::BuildTriangles(parameters));
 
         auto transientSolver =
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters, materialProperties, boundaryCondition, initialConditions);
+                parameters,
+                materialProperties,
+                boundaryConditions,
+                initialConditions,
+                TestBox::BuildTriangles(parameters));
 
         steadyStateSolver->ComputeSteadyStateSimulation();
         transientSolver->ComputeTransientSimulation();

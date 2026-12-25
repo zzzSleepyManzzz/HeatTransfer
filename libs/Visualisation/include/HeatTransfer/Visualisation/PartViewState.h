@@ -3,7 +3,7 @@
 #include <optional>
 #include <set>
 
-#include "HeatTransfer/Core/FaceBoundaryCondition.h"
+#include "HeatTransfer/Core/SurfaceCondition.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -17,6 +17,6 @@ namespace HeatTransfer::Visualisation
         std::optional<int> HoveredSurfaceId;
 
         int EditedSurfaceId;
-        Core::FaceBoundaryCondition EditedCondition;
+        Core::SurfaceCondition EditedCondition;
     };
 }

@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <numbers>
+#include <set>
 #include <vector>
 
 #include "HeatTransfer/Core/Triangle.h"
@@ -41,7 +42,12 @@ namespace HeatTransfer::Tests
         {
             const auto surfaceIds = SurfaceSplitter::Split(strip(4, 40.0), 30.0);
 
-            REQUIRE(surfaceIds == std::vector<int>{0, 0, 1, 1, 2, 2, 3, 3});
+            REQUIRE(std::set<int>(surfaceIds.begin(), surfaceIds.end()).size() == 4);
+
+            for (int panel = 0; panel < 4; panel++)
+            {
+                REQUIRE(surfaceIds[2 * panel] == surfaceIds[2 * panel + 1]);
+            }
         }
 
         SECTION("Gentle bends are one surface, even if they add up to a sharp turn")
@@ -59,6 +65,16 @@ namespace HeatTransfer::Tests
             const auto surfaceIds = SurfaceSplitter::Split(triangles, 30.0);
 
             REQUIRE(surfaceIds == std::vector<int>{0, 0, 1, 1});
+        }
+
+        SECTION("Surfaces are numbered by area, largest first")
+        {
+            auto triangles = strip(4, 0.0);
+            triangles.erase(triangles.begin() + 2, triangles.begin() + 4); // Second panel
+
+            const auto surfaceIds = SurfaceSplitter::Split(triangles, 30.0);
+
+            REQUIRE(surfaceIds == std::vector<int>{1, 1, 0, 0, 0, 0});
         }
     }
 }

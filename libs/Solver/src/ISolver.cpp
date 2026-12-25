@@ -9,7 +9,7 @@
 #include "HeatTransfer/Core/Tensor3dSampler.h"
 #include "HeatTransfer/Core/Tensor3dStatistics.h"
 
-#include "HeatTransfer/Solver/Discretisation/Geometry.h"
+#include "HeatTransfer/Solver/Discretisation/DiscreteProblem.h"
 #include "HeatTransfer/Solver/Discretisation/Stencil.h"
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
@@ -17,12 +17,12 @@ namespace HeatTransfer::Solver
 {
     ISolver::ISolver(const Core::SimulationParameters& parameters,
                      const Core::MaterialProperties& materialProperties,
-                     const Core::BoundaryConditions& boundaryCondition,
+                     const Core::BoundaryConditions& boundaryConditions,
                      const std::optional<Core::InitialConditions>& initialConditions,
-                     const std::optional<std::vector<Core::Triangle>>& partGeometry)
+                     const std::vector<Core::Triangle>& partGeometry)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
-        , _boundaryCondition(boundaryCondition)
+        , _boundaryConditions(boundaryConditions)
         , _initialConditions(initialConditions)
         , _partGeometry(partGeometry)
         , _snapshotStride(Core::Tensor3dSampler::ComputeStride(
@@ -48,15 +48,14 @@ namespace HeatTransfer::Solver
         _solidMask = std::make_shared<Core::Tensor3d>(BuildSolidMask());
         _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
-        const auto geometry = std::make_shared<Geometry>(
-            _parameters, _materialProperties, _boundaryCondition, *_solidMask, _partGeometry);
+        const auto problem = std::make_shared<DiscreteProblem>(
+            _parameters, _materialProperties, _boundaryConditions, *_solidMask, _partGeometry);
 
-        geometry->ApplyFixedTemperatures(*_temperatureTensor);
+        problem->ApplyFixedTemperatures(*_temperatureTensor);
 
-        _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
-                                                 *_solidMask,
-                                                 geometry->BuildSurfaceConductance());
-        _rhs = geometry->BuildSteadyStateRhs();
+        _system = std::make_shared<SystemMatrix>(
+            problem->GetFixedTemperatureMask(), *_solidMask, problem->GetSurfaceConductance());
+        _rhs = problem->BuildSteadyStateRhs();
 
         Initialise();
 
@@ -65,10 +64,7 @@ namespace HeatTransfer::Solver
 
     Core::Tensor3d ISolver::BuildSolidMask() const
     {
-        if (!_partGeometry.has_value())
-            return Voxeliser::BuildFullMask(_parameters);
-
-        return Voxeliser::BuildSolidMask(_partGeometry.value(), _parameters);
+        return Voxeliser::BuildSolidMask(_partGeometry, _parameters);
     }
 
     void ISolver::ComputeTransientSimulation(std::stop_token stopToken,
@@ -92,18 +88,18 @@ namespace HeatTransfer::Solver
         _solidMask = std::make_shared<Core::Tensor3d>(BuildSolidMask());
         _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
-        const auto geometry = std::make_shared<Geometry>(
-            _parameters, _materialProperties, _boundaryCondition, *_solidMask, _partGeometry);
+        const auto problem = std::make_shared<DiscreteProblem>(
+            _parameters, _materialProperties, _boundaryConditions, *_solidMask, _partGeometry);
 
-        geometry->ApplyFixedTemperatures(*_temperatureTensor);
+        problem->ApplyFixedTemperatures(*_temperatureTensor);
 
-        _system = std::make_shared<SystemMatrix>(geometry->BuildFixedTemperatureMask(),
+        _system = std::make_shared<SystemMatrix>(problem->GetFixedTemperatureMask(),
                                                  *_solidMask,
-                                                 geometry->BuildSurfaceConductance(),
-                                                 geometry->BuildInverseFourierNumber());
+                                                 problem->GetSurfaceConductance(),
+                                                 problem->BuildInverseFourierNumber());
 
-        const auto steadyStateRhs = geometry->BuildSteadyStateRhs();
-        const auto heatCapacity = geometry->BuildHeatCapacity();
+        const auto steadyStateRhs = problem->BuildSteadyStateRhs();
+        const auto heatCapacity = problem->BuildHeatCapacity();
 
         StoreSnapshot();
 

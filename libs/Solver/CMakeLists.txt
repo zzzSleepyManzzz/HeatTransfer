@@ -4,7 +4,7 @@ find_package(libigl REQUIRED)
 add_library(Solver
     src/ISolver.cpp
     src/Discretisation/Stencil.cpp
-    src/Discretisation/Geometry.cpp
+    src/Discretisation/DiscreteProblem.cpp
     src/Discretisation/SurfaceMapper.cpp
     src/Discretisation/SystemMatrix.cpp
     src/Discretisation/Voxeliser.cpp
