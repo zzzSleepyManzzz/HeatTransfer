@@ -6,9 +6,9 @@ namespace HeatTransfer::Core
     {
         // Must have at least one surface that is not a heat flux boundary
 
-        for (const auto& surface : SurfaceConditions)
+        for (const auto& surfaceCondition : SurfaceConditions)
         {
-            if (surface.Type != BoundaryType::HEAT_FLUX)
+            if (surfaceCondition.Type != BoundaryType::HEAT_FLUX)
                 return true;
         }
 
