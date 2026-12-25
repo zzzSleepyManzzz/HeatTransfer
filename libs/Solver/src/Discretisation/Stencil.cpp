@@ -1,7 +1,5 @@
 #include "HeatTransfer/Solver/Discretisation/Stencil.h"
 
-#include <stdexcept>
-
 #include <tracy/Tracy.hpp>
 
 #include "HeatTransfer/Core/Tensor3dMapper.h"
@@ -203,45 +201,6 @@ namespace HeatTransfer::Solver
         }
 
         return solidMask(i, j, k);
-    }
-
-    bool Stencil::IsOnFace(Core::Face face,
-                           const Core::Tensor3d::Dimensions& dimensions,
-                           Eigen::Index i,
-                           Eigen::Index j,
-                           Eigen::Index k)
-    {
-        const Eigen::Index rows = dimensions[0];
-        const Eigen::Index cols = dimensions[1];
-        const Eigen::Index layers = dimensions[2];
-
-        switch (face)
-        {
-            case Core::Face::LEFT:
-                return j == 0;
-            case Core::Face::RIGHT:
-                return j == cols - 1;
-            case Core::Face::TOP:
-                return k == layers - 1;
-            case Core::Face::BOTTOM:
-                return k == 0;
-            case Core::Face::FRONT:
-                return i == 0;
-            case Core::Face::BACK:
-                return i == rows - 1;
-            default:
-                throw std::runtime_error("Invalid face");
-        }
-    }
-
-    double Stencil::FaceArea(const Core::Tensor3d& solidMask,
-                             Eigen::Index i,
-                             Eigen::Index j,
-                             Eigen::Index k)
-    {
-        // There are no cells beyond the face, so the control volume is half a cell thick
-
-        return 2.0 * ControlVolume(solidMask, i, j, k);
     }
 
     double Stencil::ControlVolume(const Core::Tensor3d& solidMask,

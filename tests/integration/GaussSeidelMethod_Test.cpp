@@ -2,6 +2,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <optional>
 
 #include "HeatTransfer/Core/BoundaryConditions.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
@@ -9,12 +10,17 @@
 
 #include "HeatTransfer/Solver/MultigridPreconditionedConjugateGradientSolver.h"
 
+#include "TestBox.h"
+
 namespace HeatTransfer::Tests
 {
     TEST_CASE("Gauss-Seidel Method converges to requested tolerance")
     {
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -27,11 +33,16 @@ namespace HeatTransfer::Tests
             .ErrorTolerance = 1e-6,
             .RelaxationFactor = 1.7,
             .MaxIterations = 1000,
-            .Smoother = HeatTransfer::Core::Smoother::GAUSS_SEIDEL};
+            .Smoother = HeatTransfer::Core::Smoother::GAUSS_SEIDEL,
+            .GridSpacing = 0.01};
 
         auto solver =
             std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters, materialProperties, boundaryCondition);
+                parameters,
+                materialProperties,
+                boundaryConditions,
+                std::nullopt,
+                TestBox::BuildTriangles(parameters));
 
         solver->ComputeSteadyStateSimulation();
 

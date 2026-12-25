@@ -6,7 +6,7 @@
 
 namespace HeatTransfer::Visualisation
 {
-    bool ConditionEditor::Edit(Core::FaceBoundaryCondition& condition)
+    bool ConditionEditor::Edit(Core::SurfaceCondition& condition)
     {
         const bool isTypeEdited = EditType(condition);
         const bool areValuesEdited = EditValues(condition);
@@ -14,7 +14,7 @@ namespace HeatTransfer::Visualisation
         return isTypeEdited || areValuesEdited;
     }
 
-    bool ConditionEditor::EditType(Core::FaceBoundaryCondition& condition)
+    bool ConditionEditor::EditType(Core::SurfaceCondition& condition)
     {
         int type = (int)condition.Type;
         const bool isEdited = ImGui::Combo("Type", &type, TYPE_OPTIONS, IM_ARRAYSIZE(TYPE_OPTIONS));
@@ -24,7 +24,7 @@ namespace HeatTransfer::Visualisation
         return isEdited;
     }
 
-    bool ConditionEditor::EditValues(Core::FaceBoundaryCondition& condition)
+    bool ConditionEditor::EditValues(Core::SurfaceCondition& condition)
     {
         bool isEdited = false;
 
@@ -57,7 +57,7 @@ namespace HeatTransfer::Visualisation
         return isEdited;
     }
 
-    std::string ConditionEditor::Describe(const Core::FaceBoundaryCondition& condition)
+    std::string ConditionEditor::Describe(const Core::SurfaceCondition& condition)
     {
         switch (condition.Type)
         {
@@ -80,7 +80,7 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    ImVec4 ConditionEditor::GetColour(const Core::FaceBoundaryCondition& condition)
+    ImVec4 ConditionEditor::GetColour(const Core::SurfaceCondition& condition)
     {
         return TYPE_COLOURS[(int)condition.Type];
     }

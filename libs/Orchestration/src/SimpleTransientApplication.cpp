@@ -1,5 +1,7 @@
 #include "HeatTransfer/Orchestration/SimpleTransientApplication.h"
 
+#include "HeatTransfer/SimulationRunner/ExampleParts.h"
+
 namespace HeatTransfer::Orchestration
 {
     SimpleTransientApplication::SimpleTransientApplication() {}
@@ -8,20 +10,13 @@ namespace HeatTransfer::Orchestration
     {
         auto start = std::chrono::steady_clock::now();
 
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
-
         HeatTransfer::Core::InitialConditions initialConditions =
             HeatTransfer::Core::InitialConditions::Default();
 
-        HeatTransfer::Core::MaterialProperties materialProperties =
-            HeatTransfer::Core::MaterialProperties::Default();
-
-        HeatTransfer::Core::SimulationParameters parameters =
-            HeatTransfer::Core::SimulationParameters::Default();
-
         auto simulationConfig = std::make_shared<HeatTransfer::SimulationRunner::SimulationConfig>(
-            parameters, materialProperties, boundaryCondition, initialConditions);
+            HeatTransfer::SimulationRunner::ExampleParts::CreateDefaultConfig());
+
+        simulationConfig->InitialConditions = initialConditions;
 
         auto simulation =
             std::make_shared<HeatTransfer::SimulationRunner::Simulation>(simulationConfig);

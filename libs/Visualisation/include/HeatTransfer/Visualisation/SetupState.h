@@ -25,8 +25,7 @@ namespace HeatTransfer::Visualisation
 
         HeatTransfer::SimulationRunner::SimulationConfig SimulationConfig = {
             .Parameters = Core::SimulationParameters::Default(),
-            .MaterialProperties = Core::MaterialProperties::Default(),
-            .BoundaryConditions = Core::BoundaryConditions::Default()};
+            .MaterialProperties = Core::MaterialProperties::Default()};
 
         Core::SimulationParameters TemporaryParameters = Core::SimulationParameters::Default();
         Core::MaterialProperties TemporaryMaterialProperties = Core::MaterialProperties::Default();

@@ -6,6 +6,7 @@
 
 #include <imgui_stdlib.h>
 
+#include "HeatTransfer/SimulationRunner/ExampleParts.h"
 #include "HeatTransfer/SimulationRunner/PartImporter.h"
 
 #include "HeatTransfer/Visualisation/Theme.h"
@@ -16,9 +17,12 @@ namespace HeatTransfer::Visualisation
                          std::shared_ptr<SetupState> setupState)
         : IPanel(logger), _setupState(setupState)
     {
+        _setupState->PartPath = SimulationRunner::ExampleParts::GetDefaultPath().string();
         _setupState->PartUnits = 0;
         _setupState->CellsAlongLongestSide = 200;
         _setupState->PartChanged = true;
+        _setupState->SimulationConfig = SimulationRunner::ExampleParts::CreateDefaultConfig();
+        _setupState->TemporaryParameters = _setupState->SimulationConfig.Parameters;
     }
 
     void SidePanel::Render(std::shared_ptr<RendererModel> model)
@@ -117,7 +121,7 @@ namespace HeatTransfer::Visualisation
         {
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            ImGui::Text("Import an STL file to simulate a part instead of the whole box");
+            ImGui::Text("Import an STL file or choose an example part");
             ImGui::Text("Press Run to start a new run with it");
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
@@ -125,6 +129,8 @@ namespace HeatTransfer::Visualisation
             ImGui::Separator();
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
+            AddExamplePartCombo();
 
             ImGui::InputText("STL file path", &_setupState->PartPath);
 
@@ -138,12 +144,16 @@ namespace HeatTransfer::Visualisation
                     std::max(3, _setupState->CellsAlongLongestSide);
             }
 
-            const auto& partGeometry = _setupState->SimulationConfig.PartGeometry;
+            ImGui::Text("Loaded part: %zu triangles",
+                        _setupState->SimulationConfig.PartGeometry.size());
 
-            if (partGeometry.has_value())
-            {
-                ImGui::Text("Loaded part: %zu triangles", partGeometry.value().size());
-            }
+            const auto& parameters = _setupState->SimulationConfig.Parameters;
+
+            ImGui::Text("Grid: %d x %d x %d points, %.3g mm spacing",
+                        parameters.Columns,
+                        parameters.Rows,
+                        parameters.Layers,
+                        parameters.GridSpacing * 1000.0);
 
             if (!_setupState->PartError.empty())
             {
@@ -155,20 +165,6 @@ namespace HeatTransfer::Visualisation
             ImGui::TextWrapped("Set its boundary conditions in the Part tab");
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
-
-            ImGui::BeginDisabled(!partGeometry.has_value());
-
-            if (ImGui::Button("Remove part", ImVec2(-1, 0)))
-            {
-                _setupState->SimulationConfig.PartGeometry = std::nullopt;
-                _setupState->PartChanged = true;
-
-                _logger->Add("Removed the part, so the whole box is simulated");
-
-                ImGui::CloseCurrentPopup();
-            }
-
-            ImGui::EndDisabled();
 
             if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
             {
@@ -189,6 +185,23 @@ namespace HeatTransfer::Visualisation
         }
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
+    }
+
+    void SidePanel::AddExamplePartCombo()
+    {
+        if (ImGui::BeginCombo("Example parts", "Choose an example"))
+        {
+            for (const auto& path : SimulationRunner::ExampleParts::FindPaths())
+            {
+                if (ImGui::Selectable(path.filename().string().c_str()))
+                {
+                    _setupState->PartPath = path.string();
+                    _setupState->PartUnits = 0;
+                }
+            }
+
+            ImGui::EndCombo();
+        }
     }
 
     bool SidePanel::ImportPart()
@@ -218,6 +231,12 @@ namespace HeatTransfer::Visualisation
             }
 
             _setupState->PartChanged = _setupState->SimulationConfig.PartGeometry != partGeometry;
+
+            if (_setupState->PartChanged)
+            {
+                _setupState->SimulationConfig.BoundaryConditions = {};
+            }
+
             _setupState->SimulationConfig.PartGeometry = partGeometry;
             _setupState->SimulationConfig.Parameters = parameters;
             _setupState->TemporaryParameters = parameters;
@@ -270,51 +289,7 @@ namespace HeatTransfer::Visualisation
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
-            const bool hasPart = _setupState->SimulationConfig.PartGeometry.has_value();
-
-            ImGui::BeginDisabled(hasPart);
-
-            if (ImGui::InputInt("Number of rows (y, width)",
-                                &_setupState->TemporaryParameters.Rows))
-            {
-                _setupState->TemporaryParameters.Rows =
-                    std::max(4, _setupState->TemporaryParameters.Rows);
-            }
-            if (ImGui::InputInt("Number of columns (x, length)",
-                                &_setupState->TemporaryParameters.Columns))
-            {
-                _setupState->TemporaryParameters.Columns =
-                    std::max(4, _setupState->TemporaryParameters.Columns);
-            }
-            if (ImGui::InputInt("Number of layers (z, height)",
-                                &_setupState->TemporaryParameters.Layers))
-            {
-                _setupState->TemporaryParameters.Layers =
-                    std::max(4, _setupState->TemporaryParameters.Layers);
-            }
-
-            // Shown in millimetres, stored in metres
-            double gridSpacingMm = _setupState->TemporaryParameters.GridSpacing * 1000.0;
-
-            if (ImGui::InputDouble("Grid spacing [mm]", &gridSpacingMm))
-            {
-                _setupState->TemporaryParameters.GridSpacing =
-                    std::max(1e-3, gridSpacingMm) / 1000.0;
-            }
-
-            ImGui::EndDisabled();
-
             const auto& parameters = _setupState->TemporaryParameters;
-
-            ImGui::Text("Plate size: %.3g x %.3g x %.3g m",
-                        (parameters.Columns - 1) * parameters.GridSpacing,
-                        (parameters.Rows - 1) * parameters.GridSpacing,
-                        (parameters.Layers - 1) * parameters.GridSpacing);
-
-            if (hasPart)
-            {
-                ImGui::Text("The grid is fitted to the part. Change it in Import Part");
-            }
 
             if (ImGui::InputDouble("Residual tolerance",
                                    &_setupState->TemporaryParameters.ResidualTolerance,

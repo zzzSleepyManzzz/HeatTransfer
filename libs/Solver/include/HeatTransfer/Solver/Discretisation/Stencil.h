@@ -1,6 +1,5 @@
 #pragma once
 
-#include "HeatTransfer/Core/Face.h"
 #include "HeatTransfer/Core/Tensor3d.h"
 
 #include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
@@ -59,15 +58,6 @@ namespace HeatTransfer::Solver
                                             Eigen::Index i,
                                             Eigen::Index j,
                                             Eigen::Index k);
-
-        static bool IsOnFace(Core::Face face,
-                             const Core::Tensor3d::Dimensions& dimensions,
-                             Eigen::Index i,
-                             Eigen::Index j,
-                             Eigen::Index k);
-
-        static double
-        FaceArea(const Core::Tensor3d& solidMask, Eigen::Index i, Eigen::Index j, Eigen::Index k);
 
         static double ControlVolume(const Core::Tensor3d& solidMask,
                                     Eigen::Index i,

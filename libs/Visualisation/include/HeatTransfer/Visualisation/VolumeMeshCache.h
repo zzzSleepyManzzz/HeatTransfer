@@ -20,15 +20,12 @@ namespace HeatTransfer::Visualisation
                     PlotField field,
                     const VolumeViewState& state);
 
-        std::array<VolumeMesh, 6>& GetFaceMeshes();
         VolumeMesh& GetPartMesh();
         VolumeMesh& GetSliceMesh();
 
     private:
-        static constexpr int FACE_POINTS = 2500;
         static constexpr int PLANE_POINTS = 12000;
 
-        std::array<VolumeMesh, 6> _faceMeshes; // Ordered as Core::Faces::ALL
         VolumeMesh _partMesh;
         VolumeMesh _sliceMesh;
 
@@ -38,7 +35,7 @@ namespace HeatTransfer::Visualisation
         PlotField _field = PlotField::TEMPERATURE;
         std::array<bool, 3> _showPlane = {};
         std::array<int, 3> _planeIndex = {};
-        bool _showOuterFaces = false;
+        bool _showSurface = false;
         int _colorMap = -1;
     };
 }

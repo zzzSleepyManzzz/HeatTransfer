@@ -188,16 +188,6 @@ namespace HeatTransfer::Solver
         return connectedCells;
     }
 
-    Core::Tensor3d Voxeliser::BuildFullMask(const Core::SimulationParameters& parameters)
-    {
-        auto solidMask =
-            Core::Tensor3d(parameters.Rows - 1, parameters.Columns - 1, parameters.Layers - 1);
-
-        solidMask.setConstant(1.0);
-
-        return solidMask;
-    }
-
     Core::Tensor3d Voxeliser::BuildPointMask(const Core::Tensor3d& solidMask)
     {
         // Creates a point mask from a cell mask

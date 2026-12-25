@@ -7,7 +7,7 @@
 
 #include <tracy/Tracy.hpp>
 
-#include "HeatTransfer/Core/Faces.h"
+#include "HeatTransfer/SimulationRunner/SurfaceSplitter.h"
 
 #include "HeatTransfer/Visualisation/ConditionEditor.h"
 #include "HeatTransfer/Visualisation/PlotsPanel.h"
@@ -18,9 +18,11 @@ namespace HeatTransfer::Visualisation
     PartTab::PartTab(std::shared_ptr<ConsoleLogger> logger, std::shared_ptr<SetupState> setupState)
         : _logger(logger)
         , _setupState(setupState)
-        , _state(std::make_shared<PartViewState>(
-              PartViewState{.ResetZoom = true, .ViewScale = 1.0f, .SplitAngleDegrees = 30}))
-        , _surfaceConditions(std::make_shared<SurfaceConditions>())
+        , _state(std::make_shared<PartViewState>(PartViewState{
+              .ResetZoom = true,
+              .ViewScale = 1.0f,
+              .SplitAngleDegrees = SimulationRunner::SurfaceSplitter::DEFAULT_SPLIT_ANGLE_DEGREES}))
+        , _partConditions(std::make_shared<PartConditions>())
     {
     }
 
@@ -33,20 +35,11 @@ namespace HeatTransfer::Visualisation
         CreateConditionsPanel();
     }
 
-    bool PartTab::HasPart() const
-    {
-        return _setupState->SimulationConfig.PartGeometry.has_value();
-    }
-
     void PartTab::UpdatePartData()
     {
         if (_setupState->PartChanged)
         {
             StartNewPart();
-        }
-        else if (!HasPart())
-        {
-            ResizeBox();
         }
     }
 
@@ -54,7 +47,7 @@ namespace HeatTransfer::Visualisation
     {
         SplitPart(); // Builds part data and outlines
 
-        ResetSurfaceConditions();
+        ResetPartConditions();
         UpdateBoundaryConditions(); // Sets the BCs
 
         _state->ResetZoom = true;
@@ -63,66 +56,22 @@ namespace HeatTransfer::Visualisation
 
     void PartTab::SplitPart()
     {
-        _partData =
-            std::make_shared<PartData>(_setupState->SimulationConfig, _state->SplitAngleDegrees);
+        _partData = std::make_shared<PartData>(_setupState->SimulationConfig.PartGeometry,
+                                               _state->SplitAngleDegrees);
 
         _state->SelectedSurfaceIds.clear();
         _state->HoveredSurfaceId.reset();
     }
 
-    void PartTab::ResetSurfaceConditions()
+    void PartTab::ResetPartConditions()
     {
-        if (HasPart())
-        {
-            _surfaceConditions->ResetForPart();
-        }
-        else
-        {
-            _surfaceConditions->ResetForBox(_setupState->SimulationConfig.BoundaryConditions);
-        }
+        _partConditions->ResetForPart(_setupState->SimulationConfig.BoundaryConditions);
     }
 
     void PartTab::UpdateBoundaryConditions()
     {
-        if (HasPart())
-        {
-            UpdatePartSurfaces();
-        }
-        else
-        {
-            UpdateBoxFaces();
-        }
-    }
-
-    void PartTab::UpdatePartSurfaces()
-    {
-        Core::SurfaceBoundaryConditions partSurfaces;
-        partSurfaces.SurfaceIds = _partData->GetSurfaceIds();
-
-        for (int surfaceId = 0; surfaceId < (int)_partData->GetSurfaces().size(); surfaceId++)
-        {
-            partSurfaces.Surfaces.push_back(_surfaceConditions->Get(surfaceId));
-        }
-
-        _setupState->SimulationConfig.BoundaryConditions.PartSurfaces = partSurfaces;
-    }
-
-    void PartTab::UpdateBoxFaces()
-    {
-        auto& boundaryConditions = _setupState->SimulationConfig.BoundaryConditions;
-
-        for (std::size_t i = 0; i < Core::Faces::ALL.size(); i++)
-        {
-            boundaryConditions.SetFace(Core::Faces::ALL[i], _surfaceConditions->Get((int)i));
-        }
-
-        boundaryConditions.PartSurfaces = std::nullopt;
-    }
-
-    void PartTab::ResizeBox()
-    {
-        _partData =
-            std::make_shared<PartData>(_setupState->SimulationConfig, _state->SplitAngleDegrees);
+        _setupState->SimulationConfig.BoundaryConditions =
+            _partConditions->BuildBoundaryConditions(*_partData);
     }
 
     void PartTab::CreateToolbar()
@@ -136,11 +85,8 @@ namespace HeatTransfer::Visualisation
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
         ImGui::SliderFloat("View scale", &_state->ViewScale, 0.5f, 5.0f, "%.2f");
 
-        if (HasPart())
-        {
-            ImGui::SameLine();
-            CreateSplitAngleSlider();
-        }
+        ImGui::SameLine();
+        CreateSplitAngleSlider();
     }
 
     void PartTab::CreateSplitAngleSlider()
@@ -161,7 +107,7 @@ namespace HeatTransfer::Visualisation
         SplitPart();
 
         const int numMixedSurfaces =
-            _surfaceConditions->MoveToNewSurfaces(oldSurfaceIds, _partData->GetSurfaceIds());
+            _partConditions->MoveToNewSurfaces(oldSurfaceIds, _partData->GetSurfaceIds());
 
         if (numMixedSurfaces > 0)
         {
@@ -235,8 +181,8 @@ namespace HeatTransfer::Visualisation
         if (_state->SelectedSurfaceIds.contains(surfaceId))
             return SELECTED_COLOUR;
 
-        const ImVec4 colour = _surfaceConditions->IsSet(surfaceId)
-                                  ? ConditionEditor::GetColour(_surfaceConditions->Get(surfaceId))
+        const ImVec4 colour = _partConditions->IsSet(surfaceId)
+                                  ? ConditionEditor::GetColour(_partConditions->Get(surfaceId))
                                   : SURFACE_COLOUR;
 
         if (_state->HoveredSurfaceId == surfaceId)
@@ -395,7 +341,7 @@ namespace HeatTransfer::Visualisation
     void PartTab::StartEditing(int surfaceId)
     {
         _state->EditedSurfaceId = surfaceId;
-        _state->EditedCondition = _surfaceConditions->Get(surfaceId);
+        _state->EditedCondition = _partConditions->Get(surfaceId);
     }
 
     void PartTab::CreateConditionsPanel()
@@ -406,7 +352,6 @@ namespace HeatTransfer::Visualisation
         CreateSurfaceTable();
         EditSelectedSurfaces();
         EditOtherSurfaces();
-        EditLetters();
         EditInitialConditions();
 
         ImGui::PopItemWidth();
@@ -434,11 +379,11 @@ namespace HeatTransfer::Visualisation
 
     std::vector<int> PartTab::GetSurfaceIdsSetFirst() const
     {
-        auto surfaceIds = _surfaceConditions->GetSetSurfaceIds();
+        auto surfaceIds = _partConditions->GetSetSurfaceIds();
 
         for (int surfaceId = 0; surfaceId < (int)_partData->GetSurfaces().size(); surfaceId++)
         {
-            if (!_surfaceConditions->IsSet(surfaceId))
+            if (!_partConditions->IsSet(surfaceId))
             {
                 surfaceIds.push_back(surfaceId);
             }
@@ -589,13 +534,13 @@ namespace HeatTransfer::Visualisation
 
     void PartTab::ApplyToSelection()
     {
-        _surfaceConditions->Set(_state->SelectedSurfaceIds, _state->EditedCondition);
+        _partConditions->Set(_state->SelectedSurfaceIds, _state->EditedCondition);
         FinishEditing();
     }
 
     void PartTab::UseDefaultForSelection()
     {
-        _surfaceConditions->UseDefault(_state->SelectedSurfaceIds);
+        _partConditions->UseDefault(_state->SelectedSurfaceIds);
         FinishEditing();
     }
 
@@ -610,38 +555,11 @@ namespace HeatTransfer::Visualisation
         ImGui::SeparatorText("All other surfaces (default)");
         ImGui::PushID("Default");
 
-        if (ConditionEditor::Edit(_surfaceConditions->GetDefault()))
+        if (ConditionEditor::Edit(_partConditions->GetDefault()))
         {
             UpdateBoundaryConditions();
         }
 
-        ImGui::PopID();
-    }
-
-    void PartTab::EditLetters()
-    {
-        if (HasPart())
-            return;
-
-        ImGui::SeparatorText("Letters (fixed temperature)");
-
-        for (auto& letter : _setupState->SimulationConfig.BoundaryConditions.Letters)
-        {
-            EditLetter(letter);
-        }
-    }
-
-    void PartTab::EditLetter(Core::LetterPatch& letter)
-    {
-        const char* name = LETTER_NAMES[(int)letter.Letter];
-
-        ImGui::PushID(name);
-        ImGui::Checkbox("##Enabled", &letter.Enabled);
-        ImGui::SameLine();
-        ImGui::Text("%s on the %s", name, FACE_NAMES[(int)letter.Surface]);
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.5f);
-        ConditionEditor::EditPositive("[K]", letter.Temperature);
         ImGui::PopID();
     }
 
@@ -663,10 +581,10 @@ namespace HeatTransfer::Visualisation
 
     std::string PartTab::DescribeCondition(int surfaceId) const
     {
-        if (!_surfaceConditions->IsSet(surfaceId))
+        if (!_partConditions->IsSet(surfaceId))
             return "Default";
 
-        return ConditionEditor::Describe(_surfaceConditions->Get(surfaceId));
+        return ConditionEditor::Describe(_partConditions->Get(surfaceId));
     }
 
     std::string PartTab::FormatArea(double area)

@@ -11,7 +11,7 @@
 namespace HeatTransfer::Solver
 {
     SurfaceTerms SurfaceMapper::Map(const std::vector<Core::Triangle>& triangles,
-                                    const Core::SurfaceBoundaryConditions& boundaryConditions,
+                                    const Core::BoundaryConditions& boundaryConditions,
                                     const Core::Tensor3d& solidMask,
                                     const Core::SimulationParameters& parameters,
                                     const Core::MaterialProperties& materialProperties)
@@ -40,7 +40,8 @@ namespace HeatTransfer::Solver
 
         for (std::size_t t = 0; t < triangles.size(); t++)
         {
-            const auto& surface = boundaryConditions.Surfaces.at(boundaryConditions.SurfaceIds[t]);
+            std::size_t surfaceId = boundaryConditions.SurfaceIds[t];
+            const auto& surfaceCondition = boundaryConditions.SurfaceConditions.at(surfaceId);
 
             auto scaledTriangle = triangles[t];
 
@@ -56,23 +57,25 @@ namespace HeatTransfer::Solver
                 if (points.empty())
                     continue;
 
-                if (surface.Type == Core::BoundaryType::FIXED_TEMPERATURE)
+                if (surfaceCondition.Type == Core::BoundaryType::FIXED_TEMPERATURE)
                 {
-                    FixClosestPoint(surfaceTerms, points, surface.Temperature);
+                    FixClosestPoint(surfaceTerms, points, surfaceCondition.Temperature);
                 }
 
-                if (surface.Type == Core::BoundaryType::HEAT_FLUX)
+                if (surfaceCondition.Type == Core::BoundaryType::HEAT_FLUX)
                 {
-                    const double heatFluxTerm = piece.Area * surface.HeatFlux * h / k_coeff;
+                    const double heatFluxTerm =
+                        piece.Area * surfaceCondition.HeatFlux * h / k_coeff;
 
                     ShareBetweenPoints(surfaceTerms.HeatInput, points, heatFluxTerm);
                 }
 
-                if (surface.Type == Core::BoundaryType::CONVECTION)
+                if (surfaceCondition.Type == Core::BoundaryType::CONVECTION)
                 {
-                    const double biotNumber = surface.HeatTransferCoefficient * h / k_coeff;
+                    const double biotNumber =
+                        surfaceCondition.HeatTransferCoefficient * h / k_coeff;
                     const double conductance = piece.Area * biotNumber;
-                    const double convectionTerm = conductance * surface.AmbientTemperature;
+                    const double convectionTerm = conductance * surfaceCondition.AmbientTemperature;
 
                     ShareBetweenPoints(surfaceTerms.Conductance, points, conductance);
                     ShareBetweenPoints(surfaceTerms.HeatInput, points, convectionTerm);

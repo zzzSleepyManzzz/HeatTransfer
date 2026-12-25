@@ -4,20 +4,25 @@
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
 
-#include "HeatTransfer/Solver/Discretisation/Geometry.h"
+#include "HeatTransfer/Solver/Discretisation/DiscreteProblem.h"
 #include "HeatTransfer/Solver/Discretisation/SystemMatrix.h"
 #include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
+
+#include "TestBox.h"
 
 namespace HeatTransfer::Tests
 {
     TEST_CASE("System matrix should add the heat capacity to the diagonal")
     {
-        using HeatTransfer::Solver::Geometry;
+        using HeatTransfer::Solver::DiscreteProblem;
         using HeatTransfer::Solver::SystemMatrix;
         using HeatTransfer::Solver::Voxeliser;
 
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(350.0),
+                HeatTransfer::Core::SurfaceCondition::FixedTemperature(250.0),
+                HeatTransfer::Core::SurfaceCondition::Insulated());
 
         HeatTransfer::Core::MaterialProperties materialProperties =
             HeatTransfer::Core::MaterialProperties::Default();
@@ -25,20 +30,24 @@ namespace HeatTransfer::Tests
         HeatTransfer::Core::SimulationParameters parameters = {
             .Rows = 8, .Columns = 8, .Layers = 8, .GridSpacing = 0.01, .TimeStep = 1.0};
 
-        const auto solidMask = Voxeliser::BuildFullMask(parameters);
+        const auto solidMask =
+            Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters);
 
-        const auto geometry =
-            Geometry(parameters, materialProperties, boundaryCondition, solidMask);
+        const auto problem = DiscreteProblem(parameters,
+                                             materialProperties,
+                                             boundaryConditions,
+                                             solidMask,
+                                             TestBox::BuildTriangles(parameters));
 
-        const auto fixedTemperatureMask = geometry.BuildFixedTemperatureMask();
-        const auto surfaceConductance = geometry.BuildSurfaceConductance();
-        const auto heatCapacity = geometry.BuildHeatCapacity();
+        const auto fixedTemperatureMask = problem.GetFixedTemperatureMask();
+        const auto surfaceConductance = problem.GetSurfaceConductance();
+        const auto heatCapacity = problem.BuildHeatCapacity();
 
         const auto steadyState = SystemMatrix(fixedTemperatureMask, solidMask, surfaceConductance);
         const auto transient = SystemMatrix(fixedTemperatureMask,
                                             solidMask,
                                             surfaceConductance,
-                                            geometry.BuildInverseFourierNumber());
+                                            problem.BuildInverseFourierNumber());
 
         const auto& steadyStateDiagonal = steadyState.GetDiagonal();
         const auto& transientDiagonal = transient.GetDiagonal();

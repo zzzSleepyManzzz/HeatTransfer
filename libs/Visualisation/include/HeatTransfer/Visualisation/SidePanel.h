@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "HeatTransfer/Core/Faces.h"
 #include "HeatTransfer/Core/Smoother.h"
 #include "HeatTransfer/Core/TrackingMetric.h"
 
@@ -49,6 +48,7 @@ namespace HeatTransfer::Visualisation
         void AddProgress();
         void AddSetup();
         void AddImportPartButton();
+        void AddExamplePartCombo();
         bool ImportPart();
         void AddParametersButton();
         void AddMaterialPropertiesButton();
