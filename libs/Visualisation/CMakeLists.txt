@@ -21,6 +21,7 @@ add_library(Visualisation
     src/PlotsPanel.cpp
     src/PartData.cpp
     src/PartTab.cpp
+    src/OutlinePlotter.cpp
     src/PartConditions.cpp
     src/ConsolePanel.cpp
     src/Theme.cpp
