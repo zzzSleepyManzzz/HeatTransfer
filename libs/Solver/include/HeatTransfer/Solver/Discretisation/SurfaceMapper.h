@@ -42,7 +42,7 @@ namespace HeatTransfer::Solver
 
         static SurfaceTerms BuildEmptySurfaceTerms(const Core::SimulationParameters& parameters);
 
-        static Core::Triangle ScaleToGrid(const Core::Triangle& triangle, double h);
+        static Core::Triangle ScaleToGrid(const Core::Triangle& triangle, double gridSpacing);
 
         static std::vector<Piece> CutIntoPieces(const Core::Triangle& triangle);
 
@@ -53,8 +53,8 @@ namespace HeatTransfer::Solver
                                     const Core::SurfaceCondition& surfaceCondition,
                                     const Piece& piece,
                                     const std::vector<NearbyPoint>& points,
-                                    double h,
-                                    double k_coeff);
+                                    double gridSpacing,
+                                    double thermalConductivity);
 
         static void FixClosestPoint(SurfaceTerms& surfaceTerms,
                                     const std::vector<NearbyPoint>& points,
