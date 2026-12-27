@@ -19,7 +19,7 @@ namespace HeatTransfer::Visualisation
         _lines.clear();
     }
 
-    const std::vector<std::string>& ConsoleLogger::GetLines()
+    const std::vector<std::string>& ConsoleLogger::GetLines() const
     {
         return _lines;
     }

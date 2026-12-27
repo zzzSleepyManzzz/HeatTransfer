@@ -75,10 +75,10 @@ namespace HeatTransfer::Visualisation
         void StartSimulation();
 
         void AddStatistics();
-        static void AddPerformanceStatistics(StatisticsData& statisticsData);
-        static void AddTemperatureStatistics(StatisticsData& statisticsData);
-        static void AddErrorStatistics(StatisticsData& statisticsData);
-        static void AddResidualStatistics(StatisticsData& statisticsData);
-        static void AddConvergenceStatement(StatisticsData& statisticsData);
+        static void AddPerformanceStatistics(const StatisticsData& statisticsData);
+        static void AddTemperatureStatistics(const StatisticsData& statisticsData);
+        static void AddErrorStatistics(const StatisticsData& statisticsData);
+        static void AddResidualStatistics(const StatisticsData& statisticsData);
+        static void AddConvergenceStatement(const StatisticsData& statisticsData);
     };
 }

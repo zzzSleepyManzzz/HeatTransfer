@@ -18,24 +18,24 @@ namespace HeatTransfer::Visualisation
                       double durationInSeconds);
 
         std::shared_ptr<const HeatTransfer::SimulationRunner::SimulationConfig>
-        GetSimulationConfig();
-        std::shared_ptr<RenderFrameData> GetRenderFrameData();
-        std::shared_ptr<StatisticsData> GetStatisticsData();
+        GetSimulationConfig() const;
+        std::shared_ptr<RenderFrameData> GetRenderFrameData() const;
+        std::shared_ptr<StatisticsData> GetStatisticsData() const;
 
         void UpdateModel(std::shared_ptr<HeatTransfer::SimulationRunner::SimulationConfig> config);
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationConfig>
-        GetPendingSimulationConfig();
-        bool NeedsSimulationUpdate();
+        GetPendingSimulationConfig() const;
+        bool NeedsSimulationUpdate() const;
         void ClearSimulationUpdate();
 
         void CancelSimulation();
-        bool NeedsSimulationCancel();
+        bool NeedsSimulationCancel() const;
         void ClearSimulationCancel();
 
         void SetSimulationProgress(bool isRunning, int currentIteration, int currentTimeStep);
-        bool IsSimulationRunning();
-        int GetCurrentIteration();
-        int GetCurrentTimeStep();
+        bool IsSimulationRunning() const;
+        int GetCurrentIteration() const;
+        int GetCurrentTimeStep() const;
 
     private:
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationConfig> _simulationConfig;

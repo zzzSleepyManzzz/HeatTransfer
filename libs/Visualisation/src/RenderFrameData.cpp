@@ -35,26 +35,26 @@ namespace HeatTransfer::Visualisation
 
     void RenderFrameData::ComputeFieldRanges()
     {
-        _temperature_min = Core::Tensor3dStatistics::Min(*_temperature, *_pointMask);
-        _temperature_max = Core::Tensor3dStatistics::Max(*_temperature, *_pointMask);
+        _temperatureMin = Core::Tensor3dStatistics::Min(*_temperature, *_pointMask);
+        _temperatureMax = Core::Tensor3dStatistics::Max(*_temperature, *_pointMask);
 
-        _residual_min = Core::Tensor3dStatistics::Min(*_residual, *_pointMask);
-        _residual_max = Core::Tensor3dStatistics::Max(*_residual, *_pointMask);
+        _residualMin = Core::Tensor3dStatistics::Min(*_residual, *_pointMask);
+        _residualMax = Core::Tensor3dStatistics::Max(*_residual, *_pointMask);
 
         for (std::size_t i = 0; i < _temperatureSnapshots.size(); i++)
         {
             const auto& temperature = *_temperatureSnapshots[i];
             const auto& residual = *_residualSnapshots[i];
 
-            _temperature_min = std::min(
-                _temperature_min, Core::Tensor3dStatistics::Min(temperature, *_snapshotPointMask));
-            _temperature_max = std::max(
-                _temperature_max, Core::Tensor3dStatistics::Max(temperature, *_snapshotPointMask));
+            _temperatureMin = std::min(
+                _temperatureMin, Core::Tensor3dStatistics::Min(temperature, *_snapshotPointMask));
+            _temperatureMax = std::max(
+                _temperatureMax, Core::Tensor3dStatistics::Max(temperature, *_snapshotPointMask));
 
-            _residual_min = std::min(_residual_min,
-                                     Core::Tensor3dStatistics::Min(residual, *_snapshotPointMask));
-            _residual_max = std::max(_residual_max,
-                                     Core::Tensor3dStatistics::Max(residual, *_snapshotPointMask));
+            _residualMin = std::min(_residualMin,
+                                    Core::Tensor3dStatistics::Min(residual, *_snapshotPointMask));
+            _residualMax = std::max(_residualMax,
+                                    Core::Tensor3dStatistics::Max(residual, *_snapshotPointMask));
         }
     }
 
@@ -108,32 +108,32 @@ namespace HeatTransfer::Visualisation
         series.Max = *max;
     }
 
-    const Core::Tensor3d& RenderFrameData::GetField(PlotField field)
+    const Core::Tensor3d& RenderFrameData::GetField(PlotField field) const
     {
         return field == PlotField::RESIDUAL ? *_residual : *_temperature;
     }
 
-    double RenderFrameData::GetFieldMin(PlotField field)
+    double RenderFrameData::GetFieldMin(PlotField field) const
     {
-        return field == PlotField::RESIDUAL ? _residual_min : _temperature_min;
+        return field == PlotField::RESIDUAL ? _residualMin : _temperatureMin;
     }
 
-    double RenderFrameData::GetFieldMax(PlotField field)
+    double RenderFrameData::GetFieldMax(PlotField field) const
     {
-        return field == PlotField::RESIDUAL ? _residual_max : _temperature_max;
+        return field == PlotField::RESIDUAL ? _residualMax : _temperatureMax;
     }
 
-    const Core::Tensor3d& RenderFrameData::GetPointMask()
+    const Core::Tensor3d& RenderFrameData::GetPointMask() const
     {
         return *_pointMask;
     }
 
-    int RenderFrameData::GetTimeStep()
+    int RenderFrameData::GetTimeStep() const
     {
         return _timeStep;
     }
 
-    int RenderFrameData::GetNumberOfTimeSteps()
+    int RenderFrameData::GetNumberOfTimeSteps() const
     {
         return std::max(0, (int)_temperatureSnapshots.size() - 1);
     }
@@ -165,13 +165,13 @@ namespace HeatTransfer::Visualisation
         return (upsampledPointMask > 0.0).select(upsampledPart / upsampledPointMask, upsampled);
     }
 
-    const PlotSeries& RenderFrameData::GetIterations()
+    const PlotSeries& RenderFrameData::GetIterations() const
     {
         return _iterations;
     }
 
     const PlotSeries& RenderFrameData::GetConvergence(ConvergenceMetric metric,
-                                                      Core::TrackingMetric statistic)
+                                                      Core::TrackingMetric statistic) const
     {
         const bool isResidual = metric == ConvergenceMetric::RESIDUAL;
 

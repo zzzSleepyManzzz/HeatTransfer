@@ -372,14 +372,14 @@ namespace HeatTransfer::Visualisation
     {
         using enum Core::TrackingMetric;
 
-        auto plotData = _model->GetRenderFrameData();
+        auto data = _model->GetRenderFrameData();
 
         const bool isResidual = metric == ConvergenceMetric::RESIDUAL;
 
-        const auto& iterations = plotData->GetIterations().Values;
-        const auto& maxValues = plotData->GetConvergence(metric, MAX).Values;
-        const auto& meanValues = plotData->GetConvergence(metric, MEAN).Values;
-        const auto& rmsValues = plotData->GetConvergence(metric, RMS).Values;
+        const auto& iterations = data->GetIterations().Values;
+        const auto& maxValues = data->GetConvergence(metric, MAX).Values;
+        const auto& meanValues = data->GetConvergence(metric, MEAN).Values;
+        const auto& rmsValues = data->GetConvergence(metric, RMS).Values;
 
         _logger->AddSpace();
         _logger->Add(isResidual ? "================ Residuals ================"
@@ -404,7 +404,7 @@ namespace HeatTransfer::Visualisation
     {
         using enum Core::TrackingMetric;
 
-        auto plotData = _model->GetRenderFrameData();
+        auto data = _model->GetRenderFrameData();
         const auto& parameters = _model->GetSimulationConfig()->Parameters;
 
         const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
@@ -412,10 +412,10 @@ namespace HeatTransfer::Visualisation
         const double tolerance =
             isResidual ? parameters.ResidualTolerance : parameters.ErrorTolerance;
 
-        const auto& iterations = plotData->GetIterations();
-        const auto& maxSeries = plotData->GetConvergence(state.Metric, MAX);
-        const auto& meanSeries = plotData->GetConvergence(state.Metric, MEAN);
-        const auto& rmsSeries = plotData->GetConvergence(state.Metric, RMS);
+        const auto& iterations = data->GetIterations();
+        const auto& maxSeries = data->GetConvergence(state.Metric, MAX);
+        const auto& meanSeries = data->GetConvergence(state.Metric, MEAN);
+        const auto& rmsSeries = data->GetConvergence(state.Metric, RMS);
 
         const auto title = std::format("{}s against iterations", metricLabel);
 

@@ -420,11 +420,12 @@ namespace HeatTransfer::Visualisation
 
     double PartTab::ComputeSelectedArea() const
     {
+        const auto& surfaces = _partData->GetSurfaces();
+
         double area = 0.0;
 
         for (const int surfaceId : _state->SelectedSurfaceIds)
         {
-            const auto& surfaces = _partData->GetSurfaces();
             const auto& surface = surfaces[surfaceId];
             area += surface.Area;
         }

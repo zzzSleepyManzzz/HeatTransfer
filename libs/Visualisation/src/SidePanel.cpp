@@ -113,7 +113,8 @@ namespace HeatTransfer::Visualisation
 
         SetupPopupWindow();
 
-        if (ImGui::BeginPopupModal("Import part geometry", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+        if (ImGui::BeginPopupModal(
+                "Import part geometry", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         {
             AddPopupHeader("Import an STL file or choose an example part",
                            "Press Run to start a new run with it");
@@ -305,7 +306,7 @@ namespace HeatTransfer::Visualisation
         SetupPopupWindow();
 
         if (ImGui::BeginPopupModal(
-                "Modify simulation parameters", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+                "Modify simulation parameters", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         {
             AddPopupHeader("Set new simulation parameters here",
                            "Press Run to start a new run with them");
@@ -433,7 +434,7 @@ namespace HeatTransfer::Visualisation
         SetupPopupWindow();
 
         if (ImGui::BeginPopupModal(
-                "Modify material properties", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+                "Modify material properties", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         {
             AddPopupHeader("Set new material properties here",
                            "Press Run to start a new run with them");
@@ -565,7 +566,7 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    void SidePanel::AddPerformanceStatistics(StatisticsData& statisticsData)
+    void SidePanel::AddPerformanceStatistics(const StatisticsData& statisticsData)
     {
         ImGui::SeparatorText("Performance");
         ImGui::Text("Frame rate : %.1f FPS", ImGui::GetIO().Framerate);
@@ -574,7 +575,7 @@ namespace HeatTransfer::Visualisation
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
-    void SidePanel::AddTemperatureStatistics(StatisticsData& statisticsData)
+    void SidePanel::AddTemperatureStatistics(const StatisticsData& statisticsData)
     {
         ImGui::SeparatorText("Temperature statistics");
         ImGui::Text("Max Temperature  : %.2f K", statisticsData.GetMaxTemperature());
@@ -584,7 +585,7 @@ namespace HeatTransfer::Visualisation
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
-    void SidePanel::AddErrorStatistics(StatisticsData& statisticsData)
+    void SidePanel::AddErrorStatistics(const StatisticsData& statisticsData)
     {
         const auto& finalError = statisticsData.GetFinalError();
 
@@ -597,7 +598,7 @@ namespace HeatTransfer::Visualisation
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
-    void SidePanel::AddResidualStatistics(StatisticsData& statisticsData)
+    void SidePanel::AddResidualStatistics(const StatisticsData& statisticsData)
     {
         const auto& finalResidual = statisticsData.GetFinalResidual();
 
@@ -610,7 +611,7 @@ namespace HeatTransfer::Visualisation
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
-    void SidePanel::AddConvergenceStatement(StatisticsData& statisticsData)
+    void SidePanel::AddConvergenceStatement(const StatisticsData& statisticsData)
     {
         const char* convergenceStatement =
             statisticsData.IsConverged()
