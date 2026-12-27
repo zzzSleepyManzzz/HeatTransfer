@@ -78,7 +78,7 @@ namespace HeatTransfer::Solver
 
     std::vector<SurfaceMapper::Piece> SurfaceMapper::CutIntoPieces(const Core::Triangle& triangle)
     {
-        // Cut a triangle into 4 pieces and repeat until all peices are smaller than MAX_PIECE_EDGE
+        // Cut a triangle into 4 pieces and repeat until all pieces are smaller than MAX_PIECE_EDGE
 
         std::vector<Piece> pieces;
         std::vector<Core::Triangle> trianglesToCut = {triangle};
