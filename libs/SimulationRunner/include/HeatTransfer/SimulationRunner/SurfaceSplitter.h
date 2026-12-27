@@ -40,6 +40,13 @@ namespace HeatTransfer::SimulationRunner
         static std::vector<std::vector<int>>
         BuildNeighbours(const std::vector<Core::Triangle>& triangles);
 
+        static void AssignSurfaceId(std::vector<int>& surfaceIds,
+                                    int firstTriangle,
+                                    int surfaceId,
+                                    const std::vector<Eigen::Vector3d>& normals,
+                                    const std::vector<std::vector<int>>& neighbours,
+                                    double splitAngleDegrees);
+
         static double ComputeAngleDegrees(const Eigen::Vector3d& firstNormal,
                                           const Eigen::Vector3d& secondNormal);
 

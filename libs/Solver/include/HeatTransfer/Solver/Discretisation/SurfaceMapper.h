@@ -40,10 +40,21 @@ namespace HeatTransfer::Solver
 
         static constexpr double MAX_PIECE_EDGE = 1.0;
 
+        static SurfaceTerms BuildEmptySurfaceTerms(const Core::SimulationParameters& parameters);
+
+        static Core::Triangle ScaleToGrid(const Core::Triangle& triangle, double h);
+
         static std::vector<Piece> CutIntoPieces(const Core::Triangle& triangle);
 
         static std::vector<NearbyPoint> FindNearbyPoints(const Core::Tensor3d& solidMask,
                                                          const Eigen::Vector3d& position);
+
+        static void AddContribution(SurfaceTerms& surfaceTerms,
+                                    const Core::SurfaceCondition& surfaceCondition,
+                                    const Piece& piece,
+                                    const std::vector<NearbyPoint>& points,
+                                    double h,
+                                    double k_coeff);
 
         static void FixClosestPoint(SurfaceTerms& surfaceTerms,
                                     const std::vector<NearbyPoint>& points,

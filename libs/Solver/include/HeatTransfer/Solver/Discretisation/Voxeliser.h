@@ -38,5 +38,8 @@ namespace HeatTransfer::Solver
         static std::vector<std::vector<Cell>> FindPieces(const Core::Tensor3d& solidMask);
         static std::vector<Cell> FindConnectedCells(Core::Tensor3d& unvisitedCells,
                                                     const Cell& firstCell);
+        static std::size_t FindLargestPieceSize(const std::vector<std::vector<Cell>>& pieces);
+        static bool IsFloating(const std::vector<Cell>& piece, std::size_t largestPieceSize);
+        static void RemovePiece(Core::Tensor3d& solidMask, const std::vector<Cell>& piece);
     };
 }
