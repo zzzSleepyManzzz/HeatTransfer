@@ -19,27 +19,58 @@ namespace HeatTransfer::Visualisation
         const int colormap =
             field == PlotField::RESIDUAL ? state.ResidualColorMap : state.TemperatureColorMap;
 
+        const auto planeIndex = ClampPlaneIndices(fieldValues, state);
+
+        if (IsUpToDate(data, field, state, planeIndex, colormap))
+            return;
+
+        ZoneScoped;
+
+        BuildSliceMesh(data, field, state, planeIndex, colormap);
+        BuildPartMesh(data, config, field, state, colormap);
+
+        _source = data;
+        _timeStep = data->GetTimeStep();
+        _field = field;
+        _showPlane = state.ShowPlane;
+        _planeIndex = planeIndex;
+        _showSurface = state.ShowSurface;
+        _colorMap = colormap;
+    }
+
+    std::array<int, 3> VolumeMeshCache::ClampPlaneIndices(const Core::Tensor3d& fieldValues,
+                                                          const VolumeViewState& state)
+    {
         std::array<int, 3> planeIndex;
 
         for (int axis = 0; axis < 3; axis++)
             planeIndex[axis] =
                 Slicer::ClampIndex(fieldValues, (SliceAxis)axis, state.PlaneIndex[axis]);
 
-        const bool upToDate = _source == data && _timeStep == data->GetTimeStep() &&
-                              _field == field && _showPlane == state.ShowPlane &&
-                              _planeIndex == planeIndex && _showSurface == state.ShowSurface &&
-                              _colorMap == colormap;
+        return planeIndex;
+    }
 
-        if (upToDate)
-            return;
+    bool VolumeMeshCache::IsUpToDate(std::shared_ptr<RenderFrameData> data,
+                                     PlotField field,
+                                     const VolumeViewState& state,
+                                     const std::array<int, 3>& planeIndex,
+                                     int colormap) const
+    {
+        return _source == data && _timeStep == data->GetTimeStep() && _field == field &&
+               _showPlane == state.ShowPlane && _planeIndex == planeIndex &&
+               _showSurface == state.ShowSurface && _colorMap == colormap;
+    }
 
-        ZoneScoped;
+    void VolumeMeshCache::BuildSliceMesh(std::shared_ptr<RenderFrameData> data,
+                                         PlotField field,
+                                         const VolumeViewState& state,
+                                         const std::array<int, 3>& planeIndex,
+                                         int colormap)
+    {
+        const auto& fieldValues = data->GetField(field);
 
         const double tMin = data->GetFieldMin(field);
         const double tMax = data->GetFieldMax(field);
-
-        auto slice = [&](SliceAxis axis, int index, int targetNumPoints)
-        { return Slicer::Slice(fieldValues, data->GetPointMask(), axis, index, targetNumPoints); };
 
         const int xSize = Slicer::AxisSize(fieldValues, SliceAxis::X);
         const int ySize = Slicer::AxisSize(fieldValues, SliceAxis::Y);
@@ -66,33 +97,36 @@ namespace HeatTransfer::Visualisation
                 const int targetNumPoints =
                     (int)((double)PLANE_POINTS * numPlanePoints[axis] / numShownPoints);
 
-                _sliceMesh.AddSlice(slice((SliceAxis)axis, planeIndex[axis], targetNumPoints),
-                                    tMin,
-                                    tMax,
-                                    colormap);
+                const auto slice = Slicer::Slice(fieldValues,
+                                                 data->GetPointMask(),
+                                                 (SliceAxis)axis,
+                                                 planeIndex[axis],
+                                                 targetNumPoints);
+
+                _sliceMesh.AddSlice(slice, tMin, tMax, colormap);
             }
         }
+    }
 
+    void
+    VolumeMeshCache::BuildPartMesh(std::shared_ptr<RenderFrameData> data,
+                                   std::shared_ptr<const SimulationRunner::SimulationConfig> config,
+                                   PlotField field,
+                                   const VolumeViewState& state,
+                                   int colormap)
+    {
         _partMesh.Clear();
 
         if (state.ShowSurface)
         {
             _partMesh.AddPart(config->PartGeometry,
                               config->Parameters.GridSpacing,
-                              fieldValues,
+                              data->GetField(field),
                               data->GetPointMask(),
-                              tMin,
-                              tMax,
+                              data->GetFieldMin(field),
+                              data->GetFieldMax(field),
                               colormap);
         }
-
-        _source = data;
-        _timeStep = data->GetTimeStep();
-        _field = field;
-        _showPlane = state.ShowPlane;
-        _planeIndex = planeIndex;
-        _showSurface = state.ShowSurface;
-        _colorMap = colormap;
     }
 
     VolumeMesh& VolumeMeshCache::GetPartMesh()

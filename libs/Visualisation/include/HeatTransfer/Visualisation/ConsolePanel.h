@@ -12,5 +12,8 @@ namespace HeatTransfer::Visualisation
 
     private:
         void ShowConsole();
+        void AddClearButton();
+        void AddCopyButton();
+        void AddLines();
     };
 }

@@ -18,10 +18,6 @@ namespace HeatTransfer::Visualisation
         PlotsPanel(std::shared_ptr<ConsoleLogger> logger, std::shared_ptr<SetupState> setupState);
         void Render(std::shared_ptr<RendererModel> model) override;
 
-        static void
-        SetupVolumeAxes(double xMax, double yMax, double zMax, double gridSpacing, bool resetZoom);
-        static void PlotMesh(const char* label, VolumeMesh& mesh);
-
     private:
         static constexpr const char* COLOR_MAP_OPTIONS[16] = {
             "Deep",
@@ -66,13 +62,19 @@ namespace HeatTransfer::Visualisation
 
         void ResetViewsIfNeeded();
         void ShowPlotsWindow();
+        void CreatePlotTabs();
         void CreateVolumeView(PlotField field);
+        void CreateViewControls(int& colorMap);
+        void CreateSliceControls(PlotField field);
+        void CreateSliceControl(PlotField field, int axis);
         void CreateTimeStepSlider();
-        static void SetupLengthAxisTicks(ImAxis3D axis, double maxPoint, double gridSpacing);
-        static double ComputeTickStep(double rawStep);
+        void CreateVolumePlot(PlotField field, VolumeMeshCache& meshCache, int colorMap);
+        void PlotVolumeMeshes(VolumeMeshCache& meshCache);
+        void CreateColourBar(PlotField field, int colorMap);
         void CreateConvergencePlots(ConvergencePlotsState& state);
+        static void CreateMetricCombo(ConvergencePlotsState& state);
+        void PrintConvergenceHistory(ConvergenceMetric metric);
         void CreateConvergencePlot(const ConvergencePlotsState& state);
-        static void SetupIterationAxisTicks(const PlotSeries& iterations);
         static void PlotConvergenceLine(const char* label,
                                         const PlotSeries& iterations,
                                         const PlotSeries& series);

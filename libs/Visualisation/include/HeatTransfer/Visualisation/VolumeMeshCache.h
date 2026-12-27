@@ -37,5 +37,23 @@ namespace HeatTransfer::Visualisation
         std::array<int, 3> _planeIndex = {};
         bool _showSurface = false;
         int _colorMap = -1;
+
+        static std::array<int, 3> ClampPlaneIndices(const Core::Tensor3d& fieldValues,
+                                                    const VolumeViewState& state);
+        bool IsUpToDate(std::shared_ptr<RenderFrameData> data,
+                        PlotField field,
+                        const VolumeViewState& state,
+                        const std::array<int, 3>& planeIndex,
+                        int colormap) const;
+        void BuildSliceMesh(std::shared_ptr<RenderFrameData> data,
+                            PlotField field,
+                            const VolumeViewState& state,
+                            const std::array<int, 3>& planeIndex,
+                            int colormap);
+        void BuildPartMesh(std::shared_ptr<RenderFrameData> data,
+                           std::shared_ptr<const SimulationRunner::SimulationConfig> config,
+                           PlotField field,
+                           const VolumeViewState& state,
+                           int colormap);
     };
 }

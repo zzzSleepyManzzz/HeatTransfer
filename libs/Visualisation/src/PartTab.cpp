@@ -3,13 +3,16 @@
 #include <format>
 #include <vector>
 
+#include <implot3d_internal.h>
+
 #include <tracy/Tracy.hpp>
 
 #include "HeatTransfer/SimulationRunner/SurfaceSplitter.h"
 
 #include "HeatTransfer/Visualisation/ConditionEditor.h"
+#include "HeatTransfer/Visualisation/MeshPlotter.h"
 #include "HeatTransfer/Visualisation/OutlinePlotter.h"
-#include "HeatTransfer/Visualisation/PlotsPanel.h"
+#include "HeatTransfer/Visualisation/PlotAxes.h"
 #include "HeatTransfer/Visualisation/Theme.h"
 
 namespace HeatTransfer::Visualisation
@@ -147,11 +150,11 @@ namespace HeatTransfer::Visualisation
     {
         const auto& parameters = _setupState->SimulationConfig.Parameters;
 
-        PlotsPanel::SetupVolumeAxes(parameters.Columns - 1,
-                                    parameters.Rows - 1,
-                                    parameters.Layers - 1,
-                                    parameters.GridSpacing,
-                                    _state->ResetZoom);
+        PlotAxes::SetupVolumeAxes(parameters.Columns - 1,
+                                  parameters.Rows - 1,
+                                  parameters.Layers - 1,
+                                  parameters.GridSpacing,
+                                  _state->ResetZoom);
 
         _state->ResetZoom = false;
     }
@@ -165,7 +168,7 @@ namespace HeatTransfer::Visualisation
 
         auto frontFaces = mesh.BuildFrontFaces(ImPlot3D::GetCurrentPlot()->Rotation);
 
-        PlotsPanel::PlotMesh("##Surfaces", frontFaces);
+        MeshPlotter::Plot("##Surfaces", frontFaces);
     }
 
     std::vector<ImU32> PartTab::BuildTriangleColours() const
