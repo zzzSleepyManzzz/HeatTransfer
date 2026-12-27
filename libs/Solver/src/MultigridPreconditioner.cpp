@@ -224,7 +224,7 @@ namespace HeatTransfer::Solver
             // Restricted like the residual, so it is also multiplied by 2^2 = 4
             const Core::Tensor3d surfaceConductance = Restrict(fine.GetSurfaceConductance()) * 4.0;
 
-            // 1 / Fo = pow(h, 2) / (alpha * dt), so the coarse grid multiplies it by 2^2 = 4
+            // 1 / Fo = pow(dx, 2) / (alpha * dt), so the coarse grid multiplies it by 2^2 = 4
             const double inverseFourierNumber = fine.GetInverseFourierNumber() * 4.0;
 
             auto coarseFixedTemperatureMask = CoarsenFixedTemperatureMask(
@@ -311,8 +311,8 @@ namespace HeatTransfer::Solver
 
             auto& R = _residualStack[i + 1];
 
-            // The equations are scaled by h^2 / 6 (per unit volume), and the coarse grid spacing
-            // is 2h, so the restricted residual is multiplied by 2^2 = 4
+            // The equations are scaled by dx^2 / 6 (per unit volume), and the coarse grid spacing
+            // is 2 * dx, so the restricted residual is multiplied by 2^2 = 4
             R = Restrict(Stencil::ComputeResidual(E, levelRhs(i), _systemStack[i])) * 4.0;
             Stencil::ZeroFixedCells(R, _systemStack[i + 1].GetFixedTemperatureMask());
 

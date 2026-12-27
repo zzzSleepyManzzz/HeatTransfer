@@ -37,11 +37,11 @@ namespace HeatTransfer::Tests
             Voxeliser::BuildSolidMask(TestBox::BuildTriangles(parameters), parameters),
             TestBox::BuildTriangles(parameters));
 
-        SECTION("Inverse Fourier number is pow(h, 2) / (alpha * dt)")
+        SECTION("Inverse Fourier number is pow(dx, 2) / (alpha * dt)")
         {
             // Formulas:
             // alpha = k / (rho * c) = 2 / (1 * 4) = 0.5
-            // 1 / Fo = pow(h, 2) / (alpha * dt) = pow(0.1, 2) / (0.5 * 0.01) = 2
+            // 1 / Fo = pow(dx, 2) / (alpha * dt) = pow(0.1, 2) / (0.5 * 0.01) = 2
 
             REQUIRE(problem.BuildInverseFourierNumber() == Catch::Approx(2.0));
         }

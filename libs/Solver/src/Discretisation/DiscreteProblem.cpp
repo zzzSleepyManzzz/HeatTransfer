@@ -75,9 +75,9 @@ namespace HeatTransfer::Solver
 
     double DiscreteProblem::BuildInverseFourierNumber() const
     {
-        // 1 / Fo = pow(h, 2) / (alpha * dt), where alpha = k_coeff / (rho * c)
+        // 1 / Fo = pow(dx, 2) / (alpha * dt), where alpha = k_coeff / (rho * c)
 
-        auto h = _parameters.GridSpacing;
+        auto dx = _parameters.GridSpacing;
         auto dt = _parameters.TimeStep;
         auto k_coeff = _materialProperties.ThermalConductivity;
         auto rho = _materialProperties.Density;
@@ -85,15 +85,15 @@ namespace HeatTransfer::Solver
 
         auto alpha = k_coeff / (rho * c);
 
-        return pow(h, 2) / (alpha * dt);
+        return pow(dx, 2) / (alpha * dt);
     }
 
     Core::Tensor3d DiscreteProblem::BuildSteadyStateRhs() const
     {
         // b = (heat generation term + heat flux term + convection term) / 6
 
-        // heat generation term  = w * pow(h,2) * q_g / k
-        // heat flux term        = sigma_flux_surfaces(a * h * q_flux / k)
+        // heat generation term  = w * pow(dx,2) * q_g / k
+        // heat flux term        = sigma_flux_surfaces(a * dx * q_flux / k)
         // convection term       = sigma_conv_surfaces(a * Bi * T_ambient)
 
         ZoneScoped;
@@ -102,7 +102,7 @@ namespace HeatTransfer::Solver
         const Eigen::Index cols = _parameters.Columns;
         const Eigen::Index layers = _parameters.Layers;
 
-        const double h_coeff = _parameters.GridSpacing;
+        const double dx = _parameters.GridSpacing;
         const double k_coeff = _materialProperties.ThermalConductivity;
         const double q_g = _materialProperties.InternalHeatGeneration;
 
@@ -122,7 +122,7 @@ namespace HeatTransfer::Solver
                     double b = 0;
 
                     double w = Stencil::ControlVolume(_solidMask, i, j, k);
-                    double heatGenerationTerm = w * pow(h_coeff, 2) * q_g / k_coeff;
+                    double heatGenerationTerm = w * pow(dx, 2) * q_g / k_coeff;
 
                     b += heatGenerationTerm;
 

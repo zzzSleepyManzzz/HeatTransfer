@@ -27,7 +27,7 @@ namespace HeatTransfer::Solver
         if (boundaryConditions.SurfaceIds.size() != triangles.size())
             throw std::invalid_argument("Each triangle needs a surface ID");
 
-        const double h = parameters.GridSpacing;
+        const double dx = parameters.GridSpacing;
         const double k_coeff = materialProperties.ThermalConductivity;
 
         auto surfaceTerms = BuildEmptySurfaceTerms(parameters);
@@ -37,7 +37,7 @@ namespace HeatTransfer::Solver
             std::size_t surfaceId = boundaryConditions.SurfaceIds[t];
             const auto& surfaceCondition = boundaryConditions.SurfaceConditions.at(surfaceId);
 
-            const auto scaledTriangle = ScaleToGrid(triangles[t], h);
+            const auto scaledTriangle = ScaleToGrid(triangles[t], dx);
 
             for (const auto& piece : CutIntoPieces(scaledTriangle))
             {
@@ -46,7 +46,7 @@ namespace HeatTransfer::Solver
                 if (points.empty())
                     continue;
 
-                AddContribution(surfaceTerms, surfaceCondition, piece, points, h, k_coeff);
+                AddContribution(surfaceTerms, surfaceCondition, piece, points, dx, k_coeff);
             }
         }
 
@@ -64,13 +64,13 @@ namespace HeatTransfer::Solver
                             .FixedTemperatures = zeros};
     }
 
-    Core::Triangle SurfaceMapper::ScaleToGrid(const Core::Triangle& triangle, double h)
+    Core::Triangle SurfaceMapper::ScaleToGrid(const Core::Triangle& triangle, double gridSpacing)
     {
         auto scaledTriangle = triangle;
 
         for (auto& vertex : scaledTriangle.Vertices)
         {
-            vertex /= h;
+            vertex /= gridSpacing;
         }
 
         return scaledTriangle;
@@ -149,8 +149,8 @@ namespace HeatTransfer::Solver
                                         const Core::SurfaceCondition& surfaceCondition,
                                         const Piece& piece,
                                         const std::vector<NearbyPoint>& points,
-                                        double h,
-                                        double k_coeff)
+                                        double gridSpacing,
+                                        double thermalConductivity)
     {
         if (surfaceCondition.Type == Core::BoundaryType::FIXED_TEMPERATURE)
         {
@@ -159,14 +159,16 @@ namespace HeatTransfer::Solver
 
         if (surfaceCondition.Type == Core::BoundaryType::HEAT_FLUX)
         {
-            const double heatFluxTerm = piece.Area * surfaceCondition.HeatFlux * h / k_coeff;
+            const double heatFluxTerm =
+                piece.Area * surfaceCondition.HeatFlux * gridSpacing / thermalConductivity;
 
             ShareBetweenPoints(surfaceTerms.HeatInput, points, heatFluxTerm);
         }
 
         if (surfaceCondition.Type == Core::BoundaryType::CONVECTION)
         {
-            const double biotNumber = surfaceCondition.HeatTransferCoefficient * h / k_coeff;
+            const double biotNumber =
+                surfaceCondition.HeatTransferCoefficient * gridSpacing / thermalConductivity;
             const double conductance = piece.Area * biotNumber;
             const double convectionTerm = conductance * surfaceCondition.AmbientTemperature;
 
