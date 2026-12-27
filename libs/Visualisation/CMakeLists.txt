@@ -22,6 +22,9 @@ add_library(Visualisation
     src/PartData.cpp
     src/PartTab.cpp
     src/OutlinePlotter.cpp
+    src/MeshPlotter.cpp
+    src/PlotAxes.cpp
+    src/ViewControls.cpp
     src/PartConditions.cpp
     src/ConsolePanel.cpp
     src/Theme.cpp

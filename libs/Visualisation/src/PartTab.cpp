@@ -3,14 +3,18 @@
 #include <format>
 #include <vector>
 
+#include <implot3d_internal.h>
+
 #include <tracy/Tracy.hpp>
 
 #include "HeatTransfer/SimulationRunner/SurfaceSplitter.h"
 
 #include "HeatTransfer/Visualisation/ConditionEditor.h"
+#include "HeatTransfer/Visualisation/MeshPlotter.h"
 #include "HeatTransfer/Visualisation/OutlinePlotter.h"
-#include "HeatTransfer/Visualisation/PlotsPanel.h"
+#include "HeatTransfer/Visualisation/PlotAxes.h"
 #include "HeatTransfer/Visualisation/Theme.h"
+#include "HeatTransfer/Visualisation/ViewControls.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -76,16 +80,7 @@ namespace HeatTransfer::Visualisation
     {
         const float groupSpacing = ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS;
 
-        if (ImGui::Button("Reset view"))
-        {
-            _state->ResetZoom = true;
-        }
-
-        ImGui::SameLine(0.0f, groupSpacing);
-        ImGui::TextUnformatted("View scale");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS);
-        ImGui::SliderFloat("##View scale", &_state->ViewScale, 0.5f, 5.0f, "%.2f");
+        ViewControls::Create(_state->ResetZoom, _state->ViewScale);
 
         ImGui::SameLine(0.0f, groupSpacing);
         CreateSplitAngleSlider();
@@ -147,11 +142,11 @@ namespace HeatTransfer::Visualisation
     {
         const auto& parameters = _setupState->SimulationConfig.Parameters;
 
-        PlotsPanel::SetupVolumeAxes(parameters.Columns - 1,
-                                    parameters.Rows - 1,
-                                    parameters.Layers - 1,
-                                    parameters.GridSpacing,
-                                    _state->ResetZoom);
+        PlotAxes::SetupVolumeAxes(parameters.Columns - 1,
+                                  parameters.Rows - 1,
+                                  parameters.Layers - 1,
+                                  parameters.GridSpacing,
+                                  _state->ResetZoom);
 
         _state->ResetZoom = false;
     }
@@ -165,7 +160,7 @@ namespace HeatTransfer::Visualisation
 
         auto frontFaces = mesh.BuildFrontFaces(ImPlot3D::GetCurrentPlot()->Rotation);
 
-        PlotsPanel::PlotMesh("##Surfaces", frontFaces);
+        MeshPlotter::Plot("##Surfaces", frontFaces);
     }
 
     std::vector<ImU32> PartTab::BuildTriangleColours() const
@@ -417,11 +412,12 @@ namespace HeatTransfer::Visualisation
 
     double PartTab::ComputeSelectedArea() const
     {
+        const auto& surfaces = _partData->GetSurfaces();
+
         double area = 0.0;
 
         for (const int surfaceId : _state->SelectedSurfaceIds)
         {
-            const auto& surfaces = _partData->GetSurfaces();
             const auto& surface = surfaces[surfaceId];
             area += surface.Area;
         }

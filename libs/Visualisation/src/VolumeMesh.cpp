@@ -26,62 +26,84 @@ namespace HeatTransfer::Visualisation
         _zs.insert(_zs.end(), slice.Zs.begin(), slice.Zs.end());
 
         // Colour of every vertex in this slice
-        const double range = valueMax > valueMin ? valueMax - valueMin : 1.0;
-
-        std::vector<ImU32> vertexColours;
-        vertexColours.reserve(slice.Values.size());
-
-        for (const auto value : slice.Values)
-        {
-            const auto normalisedValue = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
-            vertexColours.push_back(
-                ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(normalisedValue, colormap)));
-        }
+        const auto vertexColours = MapToColours(slice.Values, valueMin, valueMax, colormap);
 
         // Two triangles per grid cell
-        auto addCorner = [&](int u, int v)
-        {
-            const auto local = (unsigned int)(v * slice.UCount + u);
-            _indices.push_back(base + local);
-            _colours.push_back(vertexColours[local]);
-        };
-
-        auto isInPart = [&](int u, int v) { return slice.IsInPart[v * slice.UCount + u]; };
-
         for (int v = 0; v < slice.VCount - 1; v++)
         {
             for (int u = 0; u < slice.UCount - 1; u++)
             {
-                if (isInPart(u, v) && isInPart(u + 1, v) && isInPart(u + 1, v + 1))
-                {
-                    addCorner(u, v);
-                    addCorner(u + 1, v);
-                    addCorner(u + 1, v + 1);
-                }
-
-                if (isInPart(u, v) && isInPart(u + 1, v + 1) && isInPart(u, v + 1))
-                {
-                    addCorner(u, v);
-                    addCorner(u + 1, v + 1);
-                    addCorner(u, v + 1);
-                }
-
-                if (isInPart(u, v) && isInPart(u + 1, v) && isInPart(u, v + 1) &&
-                    !isInPart(u + 1, v + 1))
-                {
-                    addCorner(u, v);
-                    addCorner(u + 1, v);
-                    addCorner(u, v + 1);
-                }
-
-                if (isInPart(u + 1, v) && isInPart(u + 1, v + 1) && isInPart(u, v + 1) &&
-                    !isInPart(u, v))
-                {
-                    addCorner(u + 1, v);
-                    addCorner(u + 1, v + 1);
-                    addCorner(u, v + 1);
-                }
+                AddSliceCell(slice, vertexColours, base, u, v);
             }
+        }
+    }
+
+    std::vector<ImU32> VolumeMesh::MapToColours(const std::vector<double>& values,
+                                                double valueMin,
+                                                double valueMax,
+                                                int colormap)
+    {
+        std::vector<ImU32> colours;
+        colours.reserve(values.size());
+
+        for (const auto value : values)
+        {
+            colours.push_back(MapToColour(value, valueMin, valueMax, colormap));
+        }
+
+        return colours;
+    }
+
+    ImU32 VolumeMesh::MapToColour(double value, double valueMin, double valueMax, int colormap)
+    {
+        const double range = valueMax > valueMin ? valueMax - valueMin : 1.0;
+        const auto normalisedValue = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
+
+        return ImGui::ColorConvertFloat4ToU32(ImPlot::SampleColormap(normalisedValue, colormap));
+    }
+
+    void VolumeMesh::AddSliceCell(const SliceData& slice,
+                                  const std::vector<ImU32>& vertexColours,
+                                  unsigned int base,
+                                  int u,
+                                  int v)
+    {
+        auto addCorner = [&](int cornerU, int cornerV)
+        {
+            const auto local = (unsigned int)(cornerV * slice.UCount + cornerU);
+            _indices.push_back(base + local);
+            _colours.push_back(vertexColours[local]);
+        };
+
+        auto isInPart = [&](int cornerU, int cornerV)
+        { return slice.IsInPart[cornerV * slice.UCount + cornerU]; };
+
+        if (isInPart(u, v) && isInPart(u + 1, v) && isInPart(u + 1, v + 1))
+        {
+            addCorner(u, v);
+            addCorner(u + 1, v);
+            addCorner(u + 1, v + 1);
+        }
+
+        if (isInPart(u, v) && isInPart(u + 1, v + 1) && isInPart(u, v + 1))
+        {
+            addCorner(u, v);
+            addCorner(u + 1, v + 1);
+            addCorner(u, v + 1);
+        }
+
+        if (isInPart(u, v) && isInPart(u + 1, v) && isInPart(u, v + 1) && !isInPart(u + 1, v + 1))
+        {
+            addCorner(u, v);
+            addCorner(u + 1, v);
+            addCorner(u, v + 1);
+        }
+
+        if (isInPart(u + 1, v) && isInPart(u + 1, v + 1) && isInPart(u, v + 1) && !isInPart(u, v))
+        {
+            addCorner(u + 1, v);
+            addCorner(u + 1, v + 1);
+            addCorner(u, v + 1);
         }
     }
 
@@ -99,15 +121,11 @@ namespace HeatTransfer::Visualisation
                                       (double)field.dimension(0) - 1,
                                       (double)field.dimension(2) - 1);
 
-        const double range = valueMax > valueMin ? valueMax - valueMin : 1.0;
-
         auto getColour = [&](std::size_t, const Eigen::Vector3d& point)
         {
             const double value = SampleField(field, pointMask, point);
-            const auto normalisedValue = (float)std::clamp((value - valueMin) / range, 0.0, 1.0);
 
-            return ImGui::ColorConvertFloat4ToU32(
-                ImPlot::SampleColormap(normalisedValue, colormap));
+            return MapToColour(value, valueMin, valueMax, colormap);
         };
 
         AddTriangles(partGeometry, gridSpacing, gridMax, getColour);
@@ -128,11 +146,10 @@ namespace HeatTransfer::Visualisation
         AddTriangles(partGeometry, parameters.GridSpacing, gridMax, getColour);
     }
 
-    void VolumeMesh::AddTriangles(
-        const std::vector<Core::Triangle>& partGeometry,
-        double gridSpacing,
-        const Eigen::Vector3d& gridMax,
-        const std::function<ImU32(std::size_t triangle, const Eigen::Vector3d& point)>& getColour)
+    void VolumeMesh::AddTriangles(const std::vector<Core::Triangle>& partGeometry,
+                                  double gridSpacing,
+                                  const Eigen::Vector3d& gridMax,
+                                  const ColourFunction& getColour)
     {
         const bool isInsideOut = ComputeSignedVolume(partGeometry) < 0.0;
         const double maxEdge = ComputeMaxEdge(partGeometry, gridSpacing);
@@ -140,15 +157,6 @@ namespace HeatTransfer::Visualisation
         for (std::size_t t = 0; t < partGeometry.size(); t++)
         {
             const auto& triangle = partGeometry[t];
-
-            auto addCorner = [&](const Eigen::Vector3d& point)
-            {
-                _indices.push_back((unsigned int)_xs.size());
-                _xs.push_back(point.x());
-                _ys.push_back(point.y());
-                _zs.push_back(point.z());
-                _colours.push_back(getColour(t, point));
-            };
 
             const Eigen::Vector3d a = (triangle.Vertices[0] / gridSpacing).cwiseMin(gridMax);
             Eigen::Vector3d b = (triangle.Vertices[1] / gridSpacing).cwiseMin(gridMax);
@@ -159,29 +167,7 @@ namespace HeatTransfer::Visualisation
                 std::swap(b, c);
             }
 
-            const int segments = CountSegments(a, b, c, maxEdge);
-            const Eigen::Vector3d stepAB = (b - a) / segments;
-            const Eigen::Vector3d stepAC = (c - a) / segments;
-
-            auto point = [&](int alongAB, int alongAC) -> Eigen::Vector3d
-            { return a + (double)alongAB * stepAB + (double)alongAC * stepAC; };
-
-            for (int alongAB = 0; alongAB < segments; alongAB++)
-            {
-                for (int alongAC = 0; alongAC < segments - alongAB; alongAC++)
-                {
-                    addCorner(point(alongAB, alongAC));
-                    addCorner(point(alongAB + 1, alongAC));
-                    addCorner(point(alongAB, alongAC + 1));
-
-                    if (alongAC < segments - alongAB - 1)
-                    {
-                        addCorner(point(alongAB + 1, alongAC));
-                        addCorner(point(alongAB + 1, alongAC + 1));
-                        addCorner(point(alongAB, alongAC + 1));
-                    }
-                }
-            }
+            AddSubdividedTriangle(a, b, c, maxEdge, t, getColour);
         }
     }
 
@@ -215,6 +201,41 @@ namespace HeatTransfer::Visualisation
         return MAX_EDGE * std::max(1.0, std::sqrt(triangleCount / TARGET_TRIANGLES));
     }
 
+    void VolumeMesh::AddSubdividedTriangle(const Eigen::Vector3d& a,
+                                           const Eigen::Vector3d& b,
+                                           const Eigen::Vector3d& c,
+                                           double maxEdge,
+                                           std::size_t triangle,
+                                           const ColourFunction& getColour)
+    {
+        const int segments = CountSegments(a, b, c, maxEdge);
+        const Eigen::Vector3d stepAB = (b - a) / segments;
+        const Eigen::Vector3d stepAC = (c - a) / segments;
+
+        auto point = [&](int alongAB, int alongAC) -> Eigen::Vector3d
+        { return a + (double)alongAB * stepAB + (double)alongAC * stepAC; };
+
+        auto addCorner = [&](const Eigen::Vector3d& corner)
+        { AddCorner(corner.x(), corner.y(), corner.z(), getColour(triangle, corner)); };
+
+        for (int alongAB = 0; alongAB < segments; alongAB++)
+        {
+            for (int alongAC = 0; alongAC < segments - alongAB; alongAC++)
+            {
+                addCorner(point(alongAB, alongAC));
+                addCorner(point(alongAB + 1, alongAC));
+                addCorner(point(alongAB, alongAC + 1));
+
+                if (alongAC < segments - alongAB - 1)
+                {
+                    addCorner(point(alongAB + 1, alongAC));
+                    addCorner(point(alongAB + 1, alongAC + 1));
+                    addCorner(point(alongAB, alongAC + 1));
+                }
+            }
+        }
+    }
+
     int VolumeMesh::CountSegments(const Eigen::Vector3d& a,
                                   const Eigen::Vector3d& b,
                                   const Eigen::Vector3d& c,
@@ -223,6 +244,15 @@ namespace HeatTransfer::Visualisation
         const double longestEdge = std::max({(b - a).norm(), (c - b).norm(), (a - c).norm()});
 
         return std::max(1, (int)std::ceil(longestEdge / maxEdge));
+    }
+
+    void VolumeMesh::AddCorner(double x, double y, double z, ImU32 colour)
+    {
+        _indices.push_back((unsigned int)_xs.size());
+        _xs.push_back(x);
+        _ys.push_back(y);
+        _zs.push_back(z);
+        _colours.push_back(colour);
     }
 
     double VolumeMesh::SampleField(const Core::Tensor3d& field,
@@ -275,33 +305,11 @@ namespace HeatTransfer::Visualisation
 
         VolumeMesh frontFaces;
 
-        auto position = [&](std::size_t corner)
-        {
-            const auto vertex = _indices[corner];
-            return ImPlot3DPoint(_xs[vertex], _ys[vertex], _zs[vertex]);
-        };
-
-        auto addCorner = [&](std::size_t corner, float shade)
-        {
-            const auto point = position(corner);
-            auto colour = ImGui::ColorConvertU32ToFloat4(_colours[corner]);
-
-            colour.x *= shade;
-            colour.y *= shade;
-            colour.z *= shade;
-
-            frontFaces._indices.push_back((unsigned int)frontFaces._xs.size());
-            frontFaces._xs.push_back(point.x);
-            frontFaces._ys.push_back(point.y);
-            frontFaces._zs.push_back(point.z);
-            frontFaces._colours.push_back(ImGui::ColorConvertFloat4ToU32(colour));
-        };
-
         for (std::size_t firstCorner = 0; firstCorner < _indices.size(); firstCorner += 3)
         {
-            const auto a = position(firstCorner);
-            const auto b = position(firstCorner + 1);
-            const auto c = position(firstCorner + 2);
+            const auto a = GetCornerPosition(firstCorner);
+            const auto b = GetCornerPosition(firstCorner + 1);
+            const auto c = GetCornerPosition(firstCorner + 2);
 
             const auto normal = rotation * (b - a).Cross(c - a);
 
@@ -312,12 +320,34 @@ namespace HeatTransfer::Visualisation
 
             const auto shade = (float)(0.5 + 0.5 * normal.Normalized().z);
 
-            addCorner(firstCorner, shade);
-            addCorner(firstCorner + 1, shade);
-            addCorner(firstCorner + 2, shade);
+            for (std::size_t corner = firstCorner; corner < firstCorner + 3; corner++)
+            {
+                const auto point = GetCornerPosition(corner);
+
+                frontFaces.AddCorner(
+                    point.x, point.y, point.z, ShadeColour(_colours[corner], shade));
+            }
         }
 
         return frontFaces;
+    }
+
+    ImPlot3DPoint VolumeMesh::GetCornerPosition(std::size_t corner) const
+    {
+        const auto vertex = _indices[corner];
+
+        return ImPlot3DPoint(_xs[vertex], _ys[vertex], _zs[vertex]);
+    }
+
+    ImU32 VolumeMesh::ShadeColour(ImU32 colour, float shade)
+    {
+        auto shadedColour = ImGui::ColorConvertU32ToFloat4(colour);
+
+        shadedColour.x *= shade;
+        shadedColour.y *= shade;
+        shadedColour.z *= shade;
+
+        return ImGui::ColorConvertFloat4ToU32(shadedColour);
     }
 
     void VolumeMesh::Clear()

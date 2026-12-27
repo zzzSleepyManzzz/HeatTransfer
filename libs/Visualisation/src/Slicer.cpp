@@ -17,12 +17,12 @@ namespace HeatTransfer::Visualisation
         ZoneScoped;
 
         const Eigen::Index rows = field.dimension(0);
-        const Eigen::Index cols = field.dimension(1);
+        const Eigen::Index columns = field.dimension(1);
         const Eigen::Index layers = field.dimension(2);
 
         const Eigen::Index fixedIndex = ClampIndex(field, axis, index);
 
-        Eigen::Index uSize = cols;
+        Eigen::Index uSize = columns;
         Eigen::Index vSize = rows;
 
         switch (axis)
@@ -32,11 +32,11 @@ namespace HeatTransfer::Visualisation
                 vSize = layers;
                 break;
             case SliceAxis::Y:
-                uSize = cols;
+                uSize = columns;
                 vSize = layers;
                 break;
             case SliceAxis::Z:
-                uSize = cols;
+                uSize = columns;
                 vSize = rows;
                 break;
         }
@@ -115,12 +115,12 @@ namespace HeatTransfer::Visualisation
     {
         // Clamps a slice index to the field, where a negative index selects the middle slice
 
-        const int size = AxisSize(field, axis);
+        const int axisSize = AxisSize(field, axis);
 
         if (index < 0)
-            return size / 2;
+            return axisSize / 2;
 
-        return std::clamp(index, 0, size - 1);
+        return std::clamp(index, 0, axisSize - 1);
     }
 
     int Slicer::AxisSize(const Core::Tensor3d& field, SliceAxis axis)

@@ -15,17 +15,17 @@ namespace HeatTransfer::Visualisation
         StatisticsData(std::shared_ptr<HeatTransfer::SimulationRunner::SimulationOutput> output,
                        double durationInSeconds);
 
-        double GetDurationInSeconds();
+        double GetDurationInSeconds() const;
 
-        double GetMaxTemperature();
-        double GetMinTemperature();
-        double GetMeanTemperature();
+        double GetMaxTemperature() const;
+        double GetMinTemperature() const;
+        double GetMeanTemperature() const;
 
-        const Core::ErrorMetric& GetFinalError();
-        const Core::ResidualMetric& GetFinalResidual();
-        int GetTotalIterations();
+        const Core::ErrorMetric& GetFinalError() const;
+        const Core::ResidualMetric& GetFinalResidual() const;
+        int GetTotalIterations() const;
 
-        bool IsConverged();
+        bool IsConverged() const;
 
     private:
         double _durationInSeconds;
