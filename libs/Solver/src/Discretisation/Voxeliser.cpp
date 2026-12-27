@@ -35,7 +35,7 @@ namespace HeatTransfer::Solver
         const Eigen::Index cols = parameters.Columns - 1;
         const Eigen::Index layers = parameters.Layers - 1;
 
-        const double h = parameters.GridSpacing;
+        const double dx = parameters.GridSpacing;
 
         auto solidMask = Core::Tensor3d(rows, cols, layers);
         solidMask.setZero();
@@ -48,7 +48,7 @@ namespace HeatTransfer::Solver
                 for (Eigen::Index i = 0; i < rows; i++)
                 {
                     const auto centre = Eigen::RowVector3d(
-                        ((double)j + 0.5) * h, ((double)i + 0.5) * h, ((double)k + 0.5) * h);
+                        ((double)j + 0.5) * dx, ((double)i + 0.5) * dx, ((double)k + 0.5) * dx);
 
                     const double windingNumber =
                         igl::fast_winding_number(boundingVolumeHierarchy, ACCURACY_SCALE, centre);

@@ -43,7 +43,7 @@ namespace HeatTransfer::Tests
 
         SECTION("Convection")
         {
-            // Bi = h_coeff * h / k_coeff = 10 * 0.1 / 1 = 1, over 100 cells
+            // Bi = h_coeff * dx / k_coeff = 10 * 0.1 / 1 = 1, over 100 cells
             const auto surfaceTerms = map(SurfaceCondition::Convection(10.0, 300.0));
 
             REQUIRE(Tensor3dMapper::AsVector(surfaceTerms.Conductance).sum() ==
