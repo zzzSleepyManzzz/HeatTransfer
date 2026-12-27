@@ -42,24 +42,8 @@ namespace HeatTransfer::SimulationRunner
             if (surfaceIds[firstTriangle] != UNASSIGNED)
                 continue;
 
-            auto trianglesToVisit = std::vector<int>{firstTriangle};
-
-            while (!trianglesToVisit.empty())
-            {
-                const int currentTriangle = trianglesToVisit.back();
-                trianglesToVisit.pop_back();
-
-                surfaceIds[currentTriangle] = surfaceId;
-
-                for (const int neighbour : neighbours[currentTriangle])
-                {
-                    const double angleDegrees =
-                        ComputeAngleDegrees(normals[currentTriangle], normals[neighbour]);
-
-                    if (surfaceIds[neighbour] == UNASSIGNED && angleDegrees <= splitAngleDegrees)
-                        trianglesToVisit.push_back(neighbour);
-                }
-            }
+            AssignSurfaceId(
+                surfaceIds, firstTriangle, surfaceId, normals, neighbours, splitAngleDegrees);
 
             surfaceId++;
         }
@@ -93,12 +77,11 @@ namespace HeatTransfer::SimulationRunner
 
         for (int t = 0; t < (int)triangles.size(); t++)
         {
-            const auto& vertices = triangles[t].Vertices;
+            const auto& [a, b, c] = triangles[t].Vertices;
 
-            for (std::size_t v = 0; v < 3; v++)
+            for (const auto& edge : {BuildEdge(a, b), BuildEdge(b, c), BuildEdge(c, a)})
             {
-                auto& trianglesOnEdge =
-                    edgeToTriangles[BuildEdge(vertices[v], vertices[(v + 1) % 3])];
+                auto& trianglesOnEdge = edgeToTriangles[edge];
 
                 for (const int neighbour : trianglesOnEdge)
                 {
@@ -120,6 +103,33 @@ namespace HeatTransfer::SimulationRunner
         const auto endPoint = Point{end.x(), end.y(), end.z()};
 
         return std::minmax(startPoint, endPoint);
+    }
+
+    void SurfaceSplitter::AssignSurfaceId(std::vector<int>& surfaceIds,
+                                          int firstTriangle,
+                                          int surfaceId,
+                                          const std::vector<Eigen::Vector3d>& normals,
+                                          const std::vector<std::vector<int>>& neighbours,
+                                          double splitAngleDegrees)
+    {
+        auto trianglesToVisit = std::vector<int>{firstTriangle};
+
+        while (!trianglesToVisit.empty())
+        {
+            const int currentTriangle = trianglesToVisit.back();
+            trianglesToVisit.pop_back();
+
+            surfaceIds[currentTriangle] = surfaceId;
+
+            for (const int neighbour : neighbours[currentTriangle])
+            {
+                const double angleDegrees =
+                    ComputeAngleDegrees(normals[currentTriangle], normals[neighbour]);
+
+                if (surfaceIds[neighbour] == UNASSIGNED && angleDegrees <= splitAngleDegrees)
+                    trianglesToVisit.push_back(neighbour);
+            }
+        }
     }
 
     double SurfaceSplitter::ComputeAngleDegrees(const Eigen::Vector3d& firstNormal,

@@ -111,23 +111,13 @@ namespace HeatTransfer::Solver
         ZoneScoped;
 
         const auto pieces = FindPieces(solidMask);
-        std::size_t largestPieceSize = 0;
+        const std::size_t largestPieceSize = FindLargestPieceSize(pieces);
 
         for (const auto& piece : pieces)
         {
-            largestPieceSize = std::max(largestPieceSize, piece.size());
-        }
-
-        for (const auto& piece : pieces)
-        {
-            const double fraction = (double)piece.size() / (double)largestPieceSize;
-
-            if (piece.size() >= MAX_FLOATING_CELLS || fraction >= MAX_FLOATING_FRACTION)
-                continue;
-
-            for (const auto& cell : piece)
+            if (IsFloating(piece, largestPieceSize))
             {
-                solidMask(cell) = 0.0;
+                RemovePiece(solidMask, piece);
             }
         }
     }
@@ -186,6 +176,33 @@ namespace HeatTransfer::Solver
         }
 
         return connectedCells;
+    }
+
+    std::size_t Voxeliser::FindLargestPieceSize(const std::vector<std::vector<Cell>>& pieces)
+    {
+        std::size_t largestPieceSize = 0;
+
+        for (const auto& piece : pieces)
+        {
+            largestPieceSize = std::max(largestPieceSize, piece.size());
+        }
+
+        return largestPieceSize;
+    }
+
+    bool Voxeliser::IsFloating(const std::vector<Cell>& piece, std::size_t largestPieceSize)
+    {
+        const double fraction = (double)piece.size() / (double)largestPieceSize;
+
+        return piece.size() < MAX_FLOATING_CELLS && fraction < MAX_FLOATING_FRACTION;
+    }
+
+    void Voxeliser::RemovePiece(Core::Tensor3d& solidMask, const std::vector<Cell>& piece)
+    {
+        for (const auto& cell : piece)
+        {
+            solidMask(cell) = 0.0;
+        }
     }
 
     Core::Tensor3d Voxeliser::BuildPointMask(const Core::Tensor3d& solidMask)
