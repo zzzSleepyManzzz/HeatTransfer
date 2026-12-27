@@ -30,25 +30,14 @@ namespace HeatTransfer::Solver
         const double h = parameters.GridSpacing;
         const double k_coeff = materialProperties.ThermalConductivity;
 
-        auto zeros = Core::Tensor3d(parameters.Rows, parameters.Columns, parameters.Layers);
-        zeros.setZero();
-
-        auto surfaceTerms = SurfaceTerms{.Conductance = zeros,
-                                         .HeatInput = zeros,
-                                         .FixedTemperatureMask = zeros,
-                                         .FixedTemperatures = zeros};
+        auto surfaceTerms = BuildEmptySurfaceTerms(parameters);
 
         for (std::size_t t = 0; t < triangles.size(); t++)
         {
             std::size_t surfaceId = boundaryConditions.SurfaceIds[t];
             const auto& surfaceCondition = boundaryConditions.SurfaceConditions.at(surfaceId);
 
-            auto scaledTriangle = triangles[t];
-
-            for (auto& vertex : scaledTriangle.Vertices)
-            {
-                vertex /= h;
-            }
+            const auto scaledTriangle = ScaleToGrid(triangles[t], h);
 
             for (const auto& piece : CutIntoPieces(scaledTriangle))
             {
@@ -57,38 +46,39 @@ namespace HeatTransfer::Solver
                 if (points.empty())
                     continue;
 
-                if (surfaceCondition.Type == Core::BoundaryType::FIXED_TEMPERATURE)
-                {
-                    FixClosestPoint(surfaceTerms, points, surfaceCondition.Temperature);
-                }
-
-                if (surfaceCondition.Type == Core::BoundaryType::HEAT_FLUX)
-                {
-                    const double heatFluxTerm =
-                        piece.Area * surfaceCondition.HeatFlux * h / k_coeff;
-
-                    ShareBetweenPoints(surfaceTerms.HeatInput, points, heatFluxTerm);
-                }
-
-                if (surfaceCondition.Type == Core::BoundaryType::CONVECTION)
-                {
-                    const double biotNumber =
-                        surfaceCondition.HeatTransferCoefficient * h / k_coeff;
-                    const double conductance = piece.Area * biotNumber;
-                    const double convectionTerm = conductance * surfaceCondition.AmbientTemperature;
-
-                    ShareBetweenPoints(surfaceTerms.Conductance, points, conductance);
-                    ShareBetweenPoints(surfaceTerms.HeatInput, points, convectionTerm);
-                }
+                AddContribution(surfaceTerms, surfaceCondition, piece, points, h, k_coeff);
             }
         }
 
         return surfaceTerms;
     }
 
+    SurfaceTerms SurfaceMapper::BuildEmptySurfaceTerms(const Core::SimulationParameters& parameters)
+    {
+        auto zeros = Core::Tensor3d(parameters.Rows, parameters.Columns, parameters.Layers);
+        zeros.setZero();
+
+        return SurfaceTerms{.Conductance = zeros,
+                            .HeatInput = zeros,
+                            .FixedTemperatureMask = zeros,
+                            .FixedTemperatures = zeros};
+    }
+
+    Core::Triangle SurfaceMapper::ScaleToGrid(const Core::Triangle& triangle, double h)
+    {
+        auto scaledTriangle = triangle;
+
+        for (auto& vertex : scaledTriangle.Vertices)
+        {
+            vertex /= h;
+        }
+
+        return scaledTriangle;
+    }
+
     std::vector<SurfaceMapper::Piece> SurfaceMapper::CutIntoPieces(const Core::Triangle& triangle)
     {
-        // Cut a triangle into 4 pieces and repeat until all peices are smaller than MAX_PIECE_EDGE
+        // Cut a triangle into 4 pieces and repeat until all pieces are smaller than MAX_PIECE_EDGE
 
         std::vector<Piece> pieces;
         std::vector<Core::Triangle> trianglesToCut = {triangle};
@@ -153,6 +143,36 @@ namespace HeatTransfer::Solver
         }
 
         return points;
+    }
+
+    void SurfaceMapper::AddContribution(SurfaceTerms& surfaceTerms,
+                                        const Core::SurfaceCondition& surfaceCondition,
+                                        const Piece& piece,
+                                        const std::vector<NearbyPoint>& points,
+                                        double h,
+                                        double k_coeff)
+    {
+        if (surfaceCondition.Type == Core::BoundaryType::FIXED_TEMPERATURE)
+        {
+            FixClosestPoint(surfaceTerms, points, surfaceCondition.Temperature);
+        }
+
+        if (surfaceCondition.Type == Core::BoundaryType::HEAT_FLUX)
+        {
+            const double heatFluxTerm = piece.Area * surfaceCondition.HeatFlux * h / k_coeff;
+
+            ShareBetweenPoints(surfaceTerms.HeatInput, points, heatFluxTerm);
+        }
+
+        if (surfaceCondition.Type == Core::BoundaryType::CONVECTION)
+        {
+            const double biotNumber = surfaceCondition.HeatTransferCoefficient * h / k_coeff;
+            const double conductance = piece.Area * biotNumber;
+            const double convectionTerm = conductance * surfaceCondition.AmbientTemperature;
+
+            ShareBetweenPoints(surfaceTerms.Conductance, points, conductance);
+            ShareBetweenPoints(surfaceTerms.HeatInput, points, convectionTerm);
+        }
     }
 
     void SurfaceMapper::FixClosestPoint(SurfaceTerms& surfaceTerms,
