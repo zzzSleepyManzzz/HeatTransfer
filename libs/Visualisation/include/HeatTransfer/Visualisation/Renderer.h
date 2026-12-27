@@ -47,6 +47,13 @@ namespace HeatTransfer::Visualisation
         std::shared_ptr<ConsolePanel> _consolePanel;
 
         void Init();
+        static const char* SetupOpenGLVersion();
+        bool OpenWindow();
+        static bool LoadOpenGL();
+        static void CreateContexts();
+        static void SetupStyle();
+        void SetupBackend(const char* glsl_version);
+        void CreatePanels();
         void Shutdown();
     };
 }

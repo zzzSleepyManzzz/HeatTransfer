@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <vector>
 
 #include "HeatTransfer/Core/Smoother.h"
 #include "HeatTransfer/Core/TrackingMetric.h"
@@ -41,19 +42,45 @@ namespace HeatTransfer::Visualisation
 
         static constexpr long long MAX_GRID_POINTS = 20'000'000;
 
+        static constexpr ImVec4 ERROR_COLOUR = {1.0f, 0.4f, 0.4f, 1.0f};
+
         std::shared_ptr<SetupState> _setupState;
 
         void ShowSideBar();
 
         void AddProgress();
         void AddSetup();
+        void AddAnalysisTypeComboBox();
         void AddImportPartButton();
+        static void SetupPopupWindow();
+        static void AddPopupHeader(const char* firstLine, const char* secondLine);
         void AddExamplePartCombo();
+        void AddImportPartInputs();
+        void AddLoadedPartSummary();
+        void AddImportPartPopupButtons();
+        static bool AddOkButton();
+        static bool AddCancelButton();
         bool ImportPart();
+        void UpdatePart(const std::vector<Core::Triangle>& partGeometry,
+                        const Core::SimulationParameters& parameters);
+        void LogImportedPart();
         void AddParametersButton();
+        void AddSolverParameterInputs();
+        void AddSolverOptionCombos();
+        void AddTransientParameterInputs();
+        void AddParametersPopupButtons();
+        void ResetTemporaryParameters();
         void AddMaterialPropertiesButton();
+        void AddMaterialPropertyInputs();
+        void AddMaterialPropertiesPopupButtons();
         void AddRunButton();
+        void StartSimulation();
 
         void AddStatistics();
+        static void AddPerformanceStatistics(const StatisticsData& statisticsData);
+        static void AddTemperatureStatistics(const StatisticsData& statisticsData);
+        static void AddErrorStatistics(const StatisticsData& statisticsData);
+        static void AddResidualStatistics(const StatisticsData& statisticsData);
+        static void AddConvergenceStatement(const StatisticsData& statisticsData);
     };
 }

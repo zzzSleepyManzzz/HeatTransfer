@@ -20,37 +20,49 @@ namespace HeatTransfer::Visualisation
 
         ImGui::Begin("Console", nullptr, windowFlags);
         {
-            if (ImGui::Button("Clear"))
-            {
-                _logger->Clear();
-            }
-
+            AddClearButton();
             ImGui::SameLine();
-
-            if (ImGui::Button("Copy"))
-            {
-                std::string allText = "";
-                for (const auto& line : _logger->GetLines())
-                {
-                    allText += line + "\n";
-                }
-
-                if (!allText.empty())
-                {
-                    ImGui::SetClipboardText(allText.c_str());
-                }
-            }
-
-            ImGui::BeginChild(
-                "ConsoleScroll", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
-
-            for (const auto& line : _logger->GetLines())
-            {
-                ImGui::TextUnformatted(line.c_str());
-            }
-
-            ImGui::EndChild();
+            AddCopyButton();
+            AddLines();
         }
         ImGui::End();
+    }
+
+    void ConsolePanel::AddClearButton()
+    {
+        if (ImGui::Button("Clear"))
+        {
+            _logger->Clear();
+        }
+    }
+
+    void ConsolePanel::AddCopyButton()
+    {
+        if (ImGui::Button("Copy"))
+        {
+            std::string allText = "";
+            for (const auto& line : _logger->GetLines())
+            {
+                allText += line + "\n";
+            }
+
+            if (!allText.empty())
+            {
+                ImGui::SetClipboardText(allText.c_str());
+            }
+        }
+    }
+
+    void ConsolePanel::AddLines()
+    {
+        ImGui::BeginChild(
+            "ConsoleScroll", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
+
+        for (const auto& line : _logger->GetLines())
+        {
+            ImGui::TextUnformatted(line.c_str());
+        }
+
+        ImGui::EndChild();
     }
 }

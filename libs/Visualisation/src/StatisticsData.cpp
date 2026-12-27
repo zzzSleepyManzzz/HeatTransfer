@@ -33,42 +33,42 @@ namespace HeatTransfer::Visualisation
         _isConverged = output->IsConverged;
     }
 
-    double StatisticsData::GetDurationInSeconds()
+    double StatisticsData::GetDurationInSeconds() const
     {
         return _durationInSeconds;
     }
 
-    double StatisticsData::GetMaxTemperature()
+    double StatisticsData::GetMaxTemperature() const
     {
         return _maxTemperature;
     }
 
-    double StatisticsData::GetMinTemperature()
+    double StatisticsData::GetMinTemperature() const
     {
         return _minTemperature;
     }
 
-    double StatisticsData::GetMeanTemperature()
+    double StatisticsData::GetMeanTemperature() const
     {
         return _meanTemperature;
     }
 
-    const Core::ErrorMetric& StatisticsData::GetFinalError()
+    const Core::ErrorMetric& StatisticsData::GetFinalError() const
     {
         return _finalError;
     }
 
-    const Core::ResidualMetric& StatisticsData::GetFinalResidual()
+    const Core::ResidualMetric& StatisticsData::GetFinalResidual() const
     {
         return _finalResidual;
     }
 
-    int StatisticsData::GetTotalIterations()
+    int StatisticsData::GetTotalIterations() const
     {
         return _totalIterations;
     }
 
-    bool StatisticsData::IsConverged()
+    bool StatisticsData::IsConverged() const
     {
         return _isConverged;
     }

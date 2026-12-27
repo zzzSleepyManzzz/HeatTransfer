@@ -14,17 +14,17 @@ namespace HeatTransfer::Visualisation
     }
 
     std::shared_ptr<const HeatTransfer::SimulationRunner::SimulationConfig>
-    RendererModel::GetSimulationConfig()
+    RendererModel::GetSimulationConfig() const
     {
         return _simulationConfig;
     }
 
-    std::shared_ptr<RenderFrameData> RendererModel::GetRenderFrameData()
+    std::shared_ptr<RenderFrameData> RendererModel::GetRenderFrameData() const
     {
         return _renderFrameData;
     }
 
-    std::shared_ptr<StatisticsData> RendererModel::GetStatisticsData()
+    std::shared_ptr<StatisticsData> RendererModel::GetStatisticsData() const
     {
         return _statisticsData;
     }
@@ -37,12 +37,12 @@ namespace HeatTransfer::Visualisation
     }
 
     std::shared_ptr<HeatTransfer::SimulationRunner::SimulationConfig>
-    RendererModel::GetPendingSimulationConfig()
+    RendererModel::GetPendingSimulationConfig() const
     {
         return _pendingSimulationConfig;
     }
 
-    bool RendererModel::NeedsSimulationUpdate()
+    bool RendererModel::NeedsSimulationUpdate() const
     {
         return _needsSimulationUpdate;
     }
@@ -57,7 +57,7 @@ namespace HeatTransfer::Visualisation
         _needsSimulationCancel = true;
     }
 
-    bool RendererModel::NeedsSimulationCancel()
+    bool RendererModel::NeedsSimulationCancel() const
     {
         return _needsSimulationCancel;
     }
@@ -75,17 +75,17 @@ namespace HeatTransfer::Visualisation
         _currentTimeStep = currentTimeStep;
     }
 
-    bool RendererModel::IsSimulationRunning()
+    bool RendererModel::IsSimulationRunning() const
     {
         return _isSimulationRunning;
     }
 
-    int RendererModel::GetCurrentIteration()
+    int RendererModel::GetCurrentIteration() const
     {
         return _currentIteration;
     }
 
-    int RendererModel::GetCurrentTimeStep()
+    int RendererModel::GetCurrentTimeStep() const
     {
         return _currentTimeStep;
     }

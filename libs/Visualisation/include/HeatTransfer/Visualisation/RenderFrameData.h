@@ -20,18 +20,19 @@ namespace HeatTransfer::Visualisation
     public:
         RenderFrameData(std::shared_ptr<HeatTransfer::SimulationRunner::SimulationOutput> output);
 
-        const Core::Tensor3d& GetField(PlotField field);
-        double GetFieldMin(PlotField field);
-        double GetFieldMax(PlotField field);
+        const Core::Tensor3d& GetField(PlotField field) const;
+        double GetFieldMin(PlotField field) const;
+        double GetFieldMax(PlotField field) const;
 
-        const Core::Tensor3d& GetPointMask();
+        const Core::Tensor3d& GetPointMask() const;
 
-        int GetTimeStep();
-        int GetNumberOfTimeSteps();
+        int GetTimeStep() const;
+        int GetNumberOfTimeSteps() const;
         void SetTimeStep(int timeStep);
 
-        const PlotSeries& GetIterations();
-        const PlotSeries& GetConvergence(ConvergenceMetric metric, Core::TrackingMetric statistic);
+        const PlotSeries& GetIterations() const;
+        const PlotSeries& GetConvergence(ConvergenceMetric metric,
+                                         Core::TrackingMetric statistic) const;
 
     private:
         std::shared_ptr<Core::Tensor3d> _temperature;
@@ -46,11 +47,11 @@ namespace HeatTransfer::Visualisation
         Core::Tensor3d::Dimensions _dimensions;
         int _timeStep;
 
-        double _temperature_min;
-        double _temperature_max;
+        double _temperatureMin;
+        double _temperatureMax;
 
-        double _residual_min;
-        double _residual_max;
+        double _residualMin;
+        double _residualMax;
 
         PlotSeries _iterations;
 
