@@ -64,7 +64,7 @@ namespace HeatTransfer::Visualisation
         void ShowPlotsWindow();
         void CreatePlotTabs();
         void CreateVolumeView(PlotField field);
-        void CreateViewControls(int& colorMap);
+        void CreateDisplayControls(int& colorMap);
         void CreateSliceControls(PlotField field);
         void CreateSliceControl(PlotField field, int axis);
         void CreateTimeStepSlider();

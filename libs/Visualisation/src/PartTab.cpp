@@ -14,6 +14,7 @@
 #include "HeatTransfer/Visualisation/OutlinePlotter.h"
 #include "HeatTransfer/Visualisation/PlotAxes.h"
 #include "HeatTransfer/Visualisation/Theme.h"
+#include "HeatTransfer/Visualisation/ViewControls.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -79,16 +80,7 @@ namespace HeatTransfer::Visualisation
     {
         const float groupSpacing = ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS;
 
-        if (ImGui::Button("Reset view"))
-        {
-            _state->ResetZoom = true;
-        }
-
-        ImGui::SameLine(0.0f, groupSpacing);
-        ImGui::TextUnformatted("View scale");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS);
-        ImGui::SliderFloat("##View scale", &_state->ViewScale, 0.5f, 5.0f, "%.2f");
+        ViewControls::Create(_state->ResetZoom, _state->ViewScale);
 
         ImGui::SameLine(0.0f, groupSpacing);
         CreateSplitAngleSlider();

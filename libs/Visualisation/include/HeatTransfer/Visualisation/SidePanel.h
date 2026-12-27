@@ -58,6 +58,8 @@ namespace HeatTransfer::Visualisation
         void AddImportPartInputs();
         void AddLoadedPartSummary();
         void AddImportPartPopupButtons();
+        static bool AddOkButton();
+        static bool AddCancelButton();
         bool ImportPart();
         void UpdatePart(const std::vector<Core::Triangle>& partGeometry,
                         const Core::SimulationParameters& parameters);

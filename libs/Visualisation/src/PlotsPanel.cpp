@@ -11,6 +11,7 @@
 #include "HeatTransfer/Visualisation/PlotAxes.h"
 #include "HeatTransfer/Visualisation/Slicer.h"
 #include "HeatTransfer/Visualisation/Theme.h"
+#include "HeatTransfer/Visualisation/ViewControls.h"
 
 namespace HeatTransfer::Visualisation
 {
@@ -127,7 +128,7 @@ namespace HeatTransfer::Visualisation
         auto& meshCache = isResidual ? *_residualVolumeMeshCache : *_temperatureVolumeMeshCache;
         int& colorMap = isResidual ? state.ResidualColorMap : state.TemperatureColorMap;
 
-        CreateViewControls(colorMap);
+        CreateDisplayControls(colorMap);
         CreateSliceControls(field);
         CreateTimeStepSlider();
 
@@ -138,24 +139,14 @@ namespace HeatTransfer::Visualisation
         CreateColourBar(field, colorMap);
     }
 
-    void PlotsPanel::CreateViewControls(int& colorMap)
+    void PlotsPanel::CreateDisplayControls(int& colorMap)
     {
         auto& state = *_volumeViewState;
 
         const float itemWidth = ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS;
         const float groupSpacing = ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS;
 
-        if (ImGui::Button("Reset view"))
-        {
-            state.ResetZoom = true;
-        }
-
-        ImGui::SameLine(0.0f, groupSpacing);
-        ImGui::TextUnformatted("View scale");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(itemWidth);
-
-        ImGui::SliderFloat("##View scale", &state.ViewScale, 0.5f, 5.0f, "%.2f");
+        ViewControls::Create(state.ResetZoom, state.ViewScale);
 
         ImGui::SameLine(0.0f, groupSpacing);
         ImGui::TextUnformatted("Colour map");

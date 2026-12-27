@@ -210,22 +210,34 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddImportPartPopupButtons()
     {
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-
-        if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
+        if (AddOkButton())
         {
             if (ImportPart())
             {
                 ImGui::CloseCurrentPopup();
             }
         }
-        ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
 
-        if (ImGui::Button("Cancel", ImVec2(-1, 0)))
+        if (AddCancelButton())
         {
             ImGui::CloseCurrentPopup();
         }
+    }
+
+    bool SidePanel::AddOkButton()
+    {
+        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+
+        const bool isPressed = ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0));
+        ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
+
+        return isPressed;
+    }
+
+    bool SidePanel::AddCancelButton()
+    {
+        return ImGui::Button("Cancel", ImVec2(-1, 0));
     }
 
     bool SidePanel::ImportPart()
@@ -395,18 +407,14 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddParametersPopupButtons()
     {
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-
-        if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
+        if (AddOkButton())
         {
             _setupState->SimulationConfig.Parameters = _setupState->TemporaryParameters;
 
             ImGui::CloseCurrentPopup();
         }
-        ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
 
-        if (ImGui::Button("Cancel", ImVec2(-1, 0)))
+        if (AddCancelButton())
         {
             ResetTemporaryParameters();
 
@@ -478,19 +486,15 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddMaterialPropertiesPopupButtons()
     {
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-
-        if (ImGui::Button("OK", ImVec2(displaySize.x * 1.0f / 6.0f, 0)))
+        if (AddOkButton())
         {
             _setupState->SimulationConfig.MaterialProperties =
                 _setupState->TemporaryMaterialProperties;
 
             ImGui::CloseCurrentPopup();
         }
-        ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
 
-        if (ImGui::Button("Cancel", ImVec2(-1, 0)))
+        if (AddCancelButton())
         {
             _setupState->TemporaryMaterialProperties =
                 _setupState->SimulationConfig.MaterialProperties;
