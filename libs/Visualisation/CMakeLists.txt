@@ -68,6 +68,7 @@ target_link_libraries(Visualisation
 
 target_compile_definitions(Visualisation
     PRIVATE VISUALISATION_ROOT_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    PRIVATE FONTS_DIR="${PROJECT_SOURCE_DIR}/assets/fonts"
 )
 
 add_library(HeatTransfer::Visualisation ALIAS Visualisation)
