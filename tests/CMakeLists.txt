@@ -7,6 +7,7 @@ add_executable(unit_tests
     unit/DiscreteProblem_Test.cpp
     unit/SystemMatrix_Test.cpp
     unit/StlReader_Test.cpp
+    unit/VtkWriter_Test.cpp
     unit/Voxeliser_Test.cpp
     unit/SurfaceSplitter_Test.cpp
     unit/SurfaceMapper_Test.cpp

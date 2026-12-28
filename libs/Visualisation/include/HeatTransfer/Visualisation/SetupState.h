@@ -23,6 +23,9 @@ namespace HeatTransfer::Visualisation
         std::string PartError;
         bool PartChanged;
 
+        std::string ExportPath;
+        std::string ExportError;
+
         HeatTransfer::SimulationRunner::SimulationConfig SimulationConfig = {
             .Parameters = Core::SimulationParameters::Default(),
             .MaterialProperties = Core::MaterialProperties::Default()};

@@ -75,6 +75,10 @@ namespace HeatTransfer::Visualisation
         void AddMaterialPropertiesPopupButtons();
         void AddRunButton();
         void StartSimulation();
+        void AddExportResultsButton();
+        void AddExportPathInput();
+        void AddExportResultsPopupButtons();
+        bool ExportResults();
 
         void AddStatistics();
         static void AddPerformanceStatistics(const StatisticsData& statisticsData);

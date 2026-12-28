@@ -7,6 +7,7 @@ namespace HeatTransfer::Visualisation
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationOutput> output,
         double durationInSeconds)
         : _simulationConfig(config)
+        , _simulationOutput(output)
         , _renderFrameData(std::make_shared<RenderFrameData>(output))
         , _statisticsData(std::make_shared<StatisticsData>(output, durationInSeconds))
         , _needsSimulationUpdate(false)
@@ -17,6 +18,12 @@ namespace HeatTransfer::Visualisation
     RendererModel::GetSimulationConfig() const
     {
         return _simulationConfig;
+    }
+
+    std::shared_ptr<const HeatTransfer::SimulationRunner::SimulationOutput>
+    RendererModel::GetSimulationOutput() const
+    {
+        return _simulationOutput;
     }
 
     std::shared_ptr<RenderFrameData> RendererModel::GetRenderFrameData() const

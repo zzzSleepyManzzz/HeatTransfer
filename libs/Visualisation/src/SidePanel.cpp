@@ -8,6 +8,7 @@
 
 #include "HeatTransfer/SimulationRunner/ExampleParts.h"
 #include "HeatTransfer/SimulationRunner/PartImporter.h"
+#include "HeatTransfer/SimulationRunner/ResultExporter.h"
 
 #include "HeatTransfer/Visualisation/Theme.h"
 
@@ -21,6 +22,7 @@ namespace HeatTransfer::Visualisation
         _setupState->PartUnits = 0;
         _setupState->CellsAlongLongestSide = 200;
         _setupState->PartChanged = true;
+        _setupState->ExportPath = (std::filesystem::current_path() / "results.vtk").string();
         _setupState->SimulationConfig = SimulationRunner::ExampleParts::CreateDefaultConfig();
         _setupState->TemporaryParameters = _setupState->SimulationConfig.Parameters;
     }
@@ -75,6 +77,7 @@ namespace HeatTransfer::Visualisation
             AddParametersButton();
             AddMaterialPropertiesButton();
             AddRunButton();
+            AddExportResultsButton();
         }
     }
 
@@ -547,6 +550,84 @@ namespace HeatTransfer::Visualisation
             _setupState->SimulationConfig);
 
         _model->UpdateModel(config);
+    }
+
+    void SidePanel::AddExportResultsButton()
+    {
+        ImGui::BeginDisabled(_model->IsSimulationRunning());
+
+        if (ImGui::Button("Export Results", ImVec2(-1, 0)))
+        {
+            _setupState->ExportError.clear();
+
+            ImGui::OpenPopup("Export results");
+        }
+
+        ImGui::EndDisabled();
+
+        SetupPopupWindow();
+
+        if (ImGui::BeginPopupModal("Export results", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            AddPopupHeader("Export the results to a VTK file for ParaView",
+                           "Threshold PointMask at 1 to show only the part");
+
+            AddExportPathInput();
+
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
+            AddExportResultsPopupButtons();
+
+            ImGui::EndPopup();
+        }
+
+        ImGui::Dummy(ImVec2(0.0f, 5.0f));
+    }
+
+    void SidePanel::AddExportPathInput()
+    {
+        ImGui::InputText("VTK file path", &_setupState->ExportPath);
+
+        if (!_setupState->ExportError.empty())
+        {
+            ImGui::TextColored(ERROR_COLOUR, "%s", _setupState->ExportError.c_str());
+        }
+    }
+
+    void SidePanel::AddExportResultsPopupButtons()
+    {
+        if (AddOkButton())
+        {
+            if (ExportResults())
+            {
+                ImGui::CloseCurrentPopup();
+            }
+        }
+
+        if (AddCancelButton())
+        {
+            ImGui::CloseCurrentPopup();
+        }
+    }
+
+    bool SidePanel::ExportResults()
+    {
+        try
+        {
+            SimulationRunner::ResultExporter::Export(_setupState->ExportPath,
+                                                     *_model->GetSimulationConfig(),
+                                                     *_model->GetSimulationOutput());
+
+            _logger->Add(std::format("Exported results to {}", _setupState->ExportPath));
+
+            return true;
+        }
+        catch (const std::exception& exception)
+        {
+            _setupState->ExportError = exception.what();
+
+            return false;
+        }
     }
 
     void SidePanel::AddStatistics()
