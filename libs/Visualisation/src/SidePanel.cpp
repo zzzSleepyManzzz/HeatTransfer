@@ -50,24 +50,10 @@ namespace HeatTransfer::Visualisation
 
         ImGui::Begin("Simulation", nullptr, windowFlags);
         {
-            AddProgress();
             AddSetup();
-            AddStatistics();
+            AddSummary();
         }
         ImGui::End();
-    }
-
-    void SidePanel::AddProgress()
-    {
-        if (_model->IsSimulationRunning())
-        {
-            if (_model->GetCurrentTimeStep() > 0)
-                ImGui::Text("Simulation running... time step %d", _model->GetCurrentTimeStep());
-            else
-                ImGui::Text("Simulation running... iteration %d", _model->GetCurrentIteration());
-
-            ImGui::Separator();
-        }
     }
 
     void SidePanel::AddSetup()
@@ -652,7 +638,7 @@ namespace HeatTransfer::Visualisation
         }
     }
 
-    void SidePanel::AddStatistics()
+    void SidePanel::AddSummary()
     {
         if (ImGui::CollapsingHeader("Summary", ImGuiTreeNodeFlags_DefaultOpen))
         {
@@ -661,87 +647,152 @@ namespace HeatTransfer::Visualisation
             auto statisticsData = _model->GetStatisticsData();
 
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
-            ImGui::Indent(10.0f);
 
-            AddPerformanceStatistics(*statisticsData);
-            AddTemperatureStatistics(*statisticsData);
-            AddErrorStatistics(*statisticsData);
-            AddResidualStatistics(*statisticsData);
-            AddConvergenceStatement(*statisticsData);
+            AddRunStatus(*statisticsData);
 
-            ImGui::Unindent(10.0f);
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+
+            AddRunSummary(*statisticsData);
+            AddTemperatureSummary(*statisticsData);
+            AddFinalIterationSummary(*statisticsData);
         }
     }
 
-    void SidePanel::AddPerformanceStatistics(const StatisticsData& statisticsData)
+    void SidePanel::AddRunStatus(const StatisticsData& statisticsData)
     {
-        ImGui::SeparatorText("Performance");
-        AddStatistic("Frame rate", std::format("{:.1f} FPS", ImGui::GetIO().Framerate));
-        AddStatistic("Simulation duration",
-                     std::format("{:.2f} seconds", statisticsData.GetDurationInSeconds()));
+        if (_model->IsSimulationRunning())
+        {
+            const int timeStep = _model->GetCurrentTimeStep();
+
+            const std::string progress =
+                timeStep > 0 ? std::format("Time step {}", timeStep)
+                             : std::format("Iteration {}", _model->GetCurrentIteration());
+
+            AddStatusLine(RUNNING_COLOUR, "Running", progress);
+        }
+        else if (statisticsData.IsConverged())
+        {
+            AddStatusLine(CONVERGED_COLOUR, "Converged", "Residual below tolerance");
+        }
+        else
+        {
+            AddStatusLine(NOT_CONVERGED_COLOUR, "Not converged", "Residual above tolerance");
+        }
+    }
+
+    void
+    SidePanel::AddStatusLine(const ImVec4& colour, const char* status, const std::string& detail)
+    {
+        const float dotRadius = 0.25f * ImGui::GetFontSize();
+
+        ImGui::Dummy(ImVec2(2.0f * dotRadius, ImGui::GetTextLineHeight()));
+
+        const ImVec2 dotMin = ImGui::GetItemRectMin();
+        const ImVec2 dotMax = ImGui::GetItemRectMax();
+        const ImVec2 dotCentre(0.5f * (dotMin.x + dotMax.x), 0.5f * (dotMin.y + dotMax.y));
+
+        ImGui::GetWindowDrawList()->AddCircleFilled(
+            dotCentre, dotRadius, ImGui::GetColorU32(colour));
+
+        ImGui::SameLine();
+        ImGui::TextColored(colour, "%s", status);
+        ImGui::SameLine();
+        ImGui::TextColored(LABEL_COLOUR, "%s", detail.c_str());
+    }
+
+    void SidePanel::AddRunSummary(const StatisticsData& statisticsData)
+    {
+        const auto config = _model->GetSimulationConfig();
+        const auto& parameters = config->Parameters;
+        const bool isTransient = config->InitialConditions.has_value();
+
+        ImGui::SeparatorText("Run");
+
+        AddSummaryRow("Analysis", isTransient ? "Transient" : "Steady-state");
+        AddSummaryRow(
+            "Grid",
+            std::format("{} × {} × {}", parameters.Columns, parameters.Rows, parameters.Layers));
+        AddSummaryRow("Spacing", std::format("{:.3g} mm", parameters.GridSpacing * 1000.0));
+
+        if (isTransient)
+        {
+            AddSummaryRow("Time steps",
+                          std::format("{}", _model->GetRenderFrameData()->GetNumberOfTimeSteps()));
+        }
+
+        AddSummaryRow("Iterations", std::format("{}", statisticsData.GetTotalIterations()));
+        AddSummaryRow("Solve time", std::format("{:.2f} s", statisticsData.GetDurationInSeconds()));
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
-    void SidePanel::AddTemperatureStatistics(const StatisticsData& statisticsData)
+    void SidePanel::AddSummaryRow(const char* label, const std::string& value)
     {
-        ImGui::SeparatorText("Temperature statistics");
-        AddStatistic("Max Temperature",
-                     std::format("{:.2f} K", statisticsData.GetMaxTemperature()));
-        AddStatistic("Min Temperature",
-                     std::format("{:.2f} K", statisticsData.GetMinTemperature()));
-        AddStatistic("Mean Temperature",
-                     std::format("{:.2f} K", statisticsData.GetMeanTemperature()));
+        ImGui::TextColored(LABEL_COLOUR, "%s", label);
+        ImGui::SameLine();
+        AddRightAlignedText(value);
+    }
+
+    void SidePanel::AddRightAlignedText(const std::string& text)
+    {
+        const float textWidth = ImGui::CalcTextSize(text.c_str()).x;
+
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - textWidth);
+        ImGui::TextUnformatted(text.c_str());
+    }
+
+    void SidePanel::AddTemperatureSummary(const StatisticsData& statisticsData)
+    {
+        ImGui::SeparatorText("Temperature");
+
+        AddSummaryRow("Maximum", std::format("{:.2f} K", statisticsData.GetMaxTemperature()));
+        AddSummaryRow("Minimum", std::format("{:.2f} K", statisticsData.GetMinTemperature()));
+        AddSummaryRow("Mean", std::format("{:.2f} K", statisticsData.GetMeanTemperature()));
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
 
-    void SidePanel::AddErrorStatistics(const StatisticsData& statisticsData)
+    void SidePanel::AddFinalIterationSummary(const StatisticsData& statisticsData)
     {
         const auto& finalError = statisticsData.GetFinalError();
-
-        ImGui::SeparatorText("Final error information");
-        AddStatistic("Number of iterations",
-                     std::format("{}", statisticsData.GetTotalIterations()));
-        AddStatistic("Final max error", std::format("{:.4g}", finalError.ErrorMax));
-        AddStatistic("Final mean error", std::format("{:.4g}", finalError.ErrorMean));
-        AddStatistic("Final RMS error", std::format("{:.4g}", finalError.ErrorRMS));
-
-        ImGui::Dummy(ImVec2(0.0f, 5.0f));
-    }
-
-    void SidePanel::AddResidualStatistics(const StatisticsData& statisticsData)
-    {
         const auto& finalResidual = statisticsData.GetFinalResidual();
 
-        ImGui::SeparatorText("Final residual information");
-        AddStatistic("Number of iterations",
-                     std::format("{}", statisticsData.GetTotalIterations()));
-        AddStatistic("Final max residual", std::format("{:.4g}", finalResidual.ResidualMax));
-        AddStatistic("Final mean residual", std::format("{:.4g}", finalResidual.ResidualMean));
-        AddStatistic("Final RMS residual", std::format("{:.4g}", finalResidual.ResidualRMS));
+        ImGui::SeparatorText("Final iteration");
 
-        ImGui::Dummy(ImVec2(0.0f, 5.0f));
+        if (ImGui::BeginTable("Final iteration", 3, ImGuiTableFlags_SizingStretchProp))
+        {
+            AddFinalIterationHeader();
+            AddFinalIterationRow("Max", finalError.ErrorMax, finalResidual.ResidualMax);
+            AddFinalIterationRow("Mean", finalError.ErrorMean, finalResidual.ResidualMean);
+            AddFinalIterationRow("RMS", finalError.ErrorRMS, finalResidual.ResidualRMS);
+
+            ImGui::EndTable();
+        }
     }
 
-    void SidePanel::AddConvergenceStatement(const StatisticsData& statisticsData)
+    void SidePanel::AddFinalIterationHeader()
     {
-        const char* convergenceStatement =
-            statisticsData.IsConverged()
-                ? "Convergence achieved - residual metric below required tolerance value"
-                : "Failed to converge - either stopped due to reaching max iterations "
-                  "or lack of progression (low max error)";
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
 
-        ImGui::TextWrapped("%s", convergenceStatement);
+        ImGui::PushStyleColor(ImGuiCol_Text, LABEL_COLOUR);
+
+        ImGui::TableNextColumn();
+        AddRightAlignedText("Error");
+        ImGui::TableNextColumn();
+        AddRightAlignedText("Residual");
+
+        ImGui::PopStyleColor();
     }
 
-    void SidePanel::AddStatistic(const char* label, const std::string& value)
+    void SidePanel::AddFinalIterationRow(const char* label, double error, double residual)
     {
-        const float valueOffset =
-            ImGui::GetCursorPosX() + STATISTIC_LABEL_WIDTH * ImGui::GetFontSize();
-
-        ImGui::TextUnformatted(label);
-        ImGui::SameLine(valueOffset);
-        ImGui::Text(": %s", value.c_str());
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextColored(LABEL_COLOUR, "%s", label);
+        ImGui::TableNextColumn();
+        AddRightAlignedText(std::format("{:.2e}", error));
+        ImGui::TableNextColumn();
+        AddRightAlignedText(std::format("{:.2e}", residual));
     }
 }

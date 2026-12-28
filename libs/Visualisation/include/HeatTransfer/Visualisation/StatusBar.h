@@ -19,6 +19,6 @@ namespace HeatTransfer::Visualisation
         void ShowStatusBar();
         void AddStatus();
         std::string CreateProgressText() const;
-        void AddAnalysisType();
+        void AddFrameRateAndAnalysisType();
     };
 }
