@@ -45,6 +45,11 @@ namespace HeatTransfer::Visualisation
         }
     }
 
+    void PartTab::ResetView()
+    {
+        _state->ResetZoom = true;
+    }
+
     void PartTab::StartNewPart()
     {
         SplitPart(); // Builds part data and outlines

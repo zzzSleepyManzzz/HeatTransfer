@@ -61,6 +61,7 @@ namespace HeatTransfer::Visualisation
         std::shared_ptr<ConvergencePlotsState> _convergencePlotsState;
 
         void ResetViewsIfNeeded();
+        void ResetViewsIfRequested();
         void ShowPlotsWindow();
         void CreatePlotTabs();
         void CreateVolumeView(PlotField field);

@@ -15,10 +15,13 @@ namespace HeatTransfer::Visualisation
     void ConsolePanel::ShowConsole()
     {
         ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+        ImVec2 workAreaPosition = ImGui::GetMainViewport()->WorkPos;
+        ImVec2 workAreaSize = ImGui::GetMainViewport()->WorkSize;
 
-        ImGui::SetNextWindowSize(ImVec2(displaySize.x * 4.0f / 5.0f, displaySize.y * 1.0f / 4.0f));
-        ImGui::SetNextWindowPos(ImVec2(displaySize.x / 5.0f, displaySize.y * 3.0f / 4.0f));
+        ImGui::SetNextWindowSize(
+            ImVec2(workAreaSize.x * 4.0f / 5.0f, workAreaSize.y * 1.0f / 4.0f));
+        ImGui::SetNextWindowPos(ImVec2(workAreaPosition.x + workAreaSize.x / 5.0f,
+                                       workAreaPosition.y + workAreaSize.y * 3.0f / 4.0f));
 
         ImGui::Begin("Messages", nullptr, windowFlags);
         {
