@@ -19,6 +19,8 @@ namespace HeatTransfer::Visualisation
 
         std::shared_ptr<const HeatTransfer::SimulationRunner::SimulationConfig>
         GetSimulationConfig() const;
+        std::shared_ptr<const HeatTransfer::SimulationRunner::SimulationOutput>
+        GetSimulationOutput() const;
         std::shared_ptr<RenderFrameData> GetRenderFrameData() const;
         std::shared_ptr<StatisticsData> GetStatisticsData() const;
 
@@ -40,6 +42,7 @@ namespace HeatTransfer::Visualisation
     private:
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationConfig> _simulationConfig;
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationConfig> _pendingSimulationConfig;
+        std::shared_ptr<HeatTransfer::SimulationRunner::SimulationOutput> _simulationOutput;
         std::shared_ptr<RenderFrameData> _renderFrameData;
         std::shared_ptr<StatisticsData> _statisticsData;
 

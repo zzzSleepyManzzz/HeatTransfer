@@ -2,6 +2,7 @@
 
 #include <array>
 #include <bit>
+#include <format>
 #include <stdexcept>
 #include <string>
 
@@ -16,14 +17,14 @@ namespace HeatTransfer::IO
         std::ifstream file(path, std::ios::binary);
 
         if (!file)
-            throw std::runtime_error("Could not open STL file: " + path.string());
+            throw std::runtime_error(std::format("Could not open STL file: {}", path.string()));
 
         const auto fileSize = std::filesystem::file_size(path);
 
         auto triangles = IsBinary(file, fileSize) ? ReadBinary(file) : ReadAscii(file);
 
         if (triangles.empty())
-            throw std::runtime_error("STL file has no triangles: " + path.string());
+            throw std::runtime_error(std::format("STL file has no triangles: {}", path.string()));
 
         return triangles;
     }

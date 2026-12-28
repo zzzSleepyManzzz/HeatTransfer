@@ -4,6 +4,7 @@ add_library(SimulationRunner
     src/AsyncSimulation.cpp
     src/ExampleParts.cpp
     src/PartImporter.cpp
+    src/ResultExporter.cpp
     src/Simulation.cpp
     src/SurfaceSplitter.cpp
 )
