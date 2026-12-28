@@ -20,7 +20,7 @@ namespace HeatTransfer::SimulationRunner
         static SimulationConfig CreateDefaultConfig();
 
     private:
-        static constexpr const char* DEFAULT_PART = "heatsink_40x40x20.stl";
+        static constexpr const char* DEFAULT_PART = "heatsink.stl";
         static constexpr double METRES_PER_MILLIMETRE = 1e-3;
         static constexpr int CELLS_ALONG_LONGEST_SIDE = 100;
 
