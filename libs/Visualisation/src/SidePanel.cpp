@@ -632,7 +632,7 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddStatistics()
     {
-        if (ImGui::CollapsingHeader("Statistics", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader("Summary", ImGuiTreeNodeFlags_DefaultOpen))
         {
             // For now, statistics will use the full Temperature tensor, not the downsampled slices
 
