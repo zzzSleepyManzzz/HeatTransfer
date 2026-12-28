@@ -32,6 +32,7 @@ namespace HeatTransfer::Visualisation
     {
         _model = model;
         ResetViewsIfNeeded();
+        ResetViewsIfRequested();
         ShowPlotsWindow();
     }
 
@@ -57,13 +58,28 @@ namespace HeatTransfer::Visualisation
         _volumeViewState->ResetZoom = true;
     }
 
+    void PlotsPanel::ResetViewsIfRequested()
+    {
+        if (!_setupState->ResetViewsRequested)
+            return;
+
+        _volumeViewState->ResetZoom = true;
+        _convergencePlotsState->ResetZoom = true;
+        _partTab->ResetView();
+
+        _setupState->ResetViewsRequested = false;
+    }
+
     void PlotsPanel::ShowPlotsWindow()
     {
         ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+        ImVec2 workAreaPosition = ImGui::GetMainViewport()->WorkPos;
+        ImVec2 workAreaSize = ImGui::GetMainViewport()->WorkSize;
 
-        ImGui::SetNextWindowSize(ImVec2(displaySize.x * 4.0f / 5.0f, displaySize.y * 3.0f / 4.0f));
-        ImGui::SetNextWindowPos(ImVec2(displaySize.x / 5.0f, 0));
+        ImGui::SetNextWindowSize(
+            ImVec2(workAreaSize.x * 4.0f / 5.0f, workAreaSize.y * 3.0f / 4.0f));
+        ImGui::SetNextWindowPos(
+            ImVec2(workAreaPosition.x + workAreaSize.x / 5.0f, workAreaPosition.y));
 
         ImGui::Begin("Results", nullptr, windowFlags);
         {

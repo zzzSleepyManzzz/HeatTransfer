@@ -132,6 +132,8 @@ namespace HeatTransfer::Visualisation
         auto consoleLogger = std::make_shared<ConsoleLogger>();
         auto setupState = std::make_shared<SetupState>();
 
+        _menuBar = std::make_shared<MenuBar>(consoleLogger, setupState, _window);
+        _statusBar = std::make_shared<StatusBar>(consoleLogger, setupState);
         _sidePanel = std::make_shared<SidePanel>(consoleLogger, setupState);
         _plotsPanel = std::make_shared<PlotsPanel>(consoleLogger, setupState);
         _consolePanel = std::make_shared<ConsolePanel>(consoleLogger);
@@ -146,6 +148,8 @@ namespace HeatTransfer::Visualisation
 
         // Show panels
 
+        _menuBar->Render(model);
+        _statusBar->Render(model);
         _sidePanel->Render(model);
         _plotsPanel->Render(model);
         _consolePanel->Render(model);
