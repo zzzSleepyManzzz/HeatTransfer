@@ -106,7 +106,7 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddImportPartButton()
     {
-        if (ImGui::Button("Import Part", ImVec2(-1, 0)) || _setupState->ImportPartRequested)
+        if (ImGui::Button("Import part", ImVec2(-1, 0)) || _setupState->ImportPartRequested)
         {
             _setupState->ImportPartRequested = false;
             _setupState->PartError.clear();
@@ -314,7 +314,7 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddParametersButton()
     {
-        if (ImGui::Button("Simulation Parameters", ImVec2(-1, 0)) ||
+        if (ImGui::Button("Simulation parameters", ImVec2(-1, 0)) ||
             _setupState->SimulationParametersRequested)
         {
             _setupState->SimulationParametersRequested = false;
@@ -441,7 +441,7 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddMaterialPropertiesButton()
     {
-        if (ImGui::Button("Material Properties", ImVec2(-1, 0)) ||
+        if (ImGui::Button("Material properties", ImVec2(-1, 0)) ||
             _setupState->MaterialPropertiesRequested)
         {
             _setupState->MaterialPropertiesRequested = false;
@@ -563,7 +563,7 @@ namespace HeatTransfer::Visualisation
     {
         ImGui::BeginDisabled(_model->IsSimulationRunning());
 
-        if (ImGui::Button("Export Results", ImVec2(-1, 0)) || _setupState->ExportResultsRequested)
+        if (ImGui::Button("Export results", ImVec2(-1, 0)) || _setupState->ExportResultsRequested)
         {
             _setupState->ExportResultsRequested = false;
             _setupState->ExportError.clear();
