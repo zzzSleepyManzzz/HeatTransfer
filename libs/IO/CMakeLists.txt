@@ -1,5 +1,6 @@
 add_library(IO
     src/StlReader.cpp
+    src/VtkWriter.cpp
 )
 
 target_include_directories(IO
