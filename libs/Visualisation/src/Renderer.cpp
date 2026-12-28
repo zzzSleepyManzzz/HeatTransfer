@@ -114,12 +114,11 @@ namespace HeatTransfer::Visualisation
         const auto dpiScale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
 
         ImGuiStyle& style = ImGui::GetStyle();
-        style.FontSizeBase = 15.0f; // 13 (default) -> 15 pixels, before DPI scaling
+        style.FontSizeBase = 17.0f; // 13 (default) -> 17 pixels, before DPI scaling
         style.ScaleAllSizes(dpiScale);
         style.FontScaleDpi = dpiScale;
 
-        ImGuiIO& io = ImGui::GetIO();
-        io.Fonts->AddFontDefault();
+        Theme::LoadFonts();
     }
 
     void Renderer::SetupBackend(const char* glsl_version)

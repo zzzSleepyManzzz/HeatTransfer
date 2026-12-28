@@ -15,8 +15,13 @@ namespace HeatTransfer::Visualisation
         static void ApplyCharcoal();
         static void PushPrimaryButton();
         static void PopPrimaryButton();
+        static void LoadFonts();
+        static void PushMonospaceFont();
+        static void PopMonospaceFont();
 
     private:
+        static constexpr int MONOSPACE_FONT = 1;
+
         static constexpr unsigned int ACCENT = 0x3B7DD8;
         static constexpr unsigned int LIGHT_ACCENT = 0x5A95E6;
 

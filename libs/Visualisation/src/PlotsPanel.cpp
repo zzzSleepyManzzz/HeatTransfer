@@ -65,7 +65,7 @@ namespace HeatTransfer::Visualisation
         ImGui::SetNextWindowSize(ImVec2(displaySize.x * 4.0f / 5.0f, displaySize.y * 3.0f / 4.0f));
         ImGui::SetNextWindowPos(ImVec2(displaySize.x / 5.0f, 0));
 
-        ImGui::Begin("Plots", nullptr, windowFlags);
+        ImGui::Begin("Results", nullptr, windowFlags);
         {
             ImGui::Dummy(ImVec2(0.0f, 10.0f));
             CreatePlotTabs();

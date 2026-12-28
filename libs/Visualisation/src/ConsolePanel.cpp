@@ -1,5 +1,7 @@
 #include "HeatTransfer/Visualisation/ConsolePanel.h"
 
+#include "HeatTransfer/Visualisation/Theme.h"
+
 namespace HeatTransfer::Visualisation
 {
     ConsolePanel::ConsolePanel(std::shared_ptr<ConsoleLogger> logger) : IPanel(logger) {}
@@ -18,7 +20,7 @@ namespace HeatTransfer::Visualisation
         ImGui::SetNextWindowSize(ImVec2(displaySize.x * 4.0f / 5.0f, displaySize.y * 1.0f / 4.0f));
         ImGui::SetNextWindowPos(ImVec2(displaySize.x / 5.0f, displaySize.y * 3.0f / 4.0f));
 
-        ImGui::Begin("Console", nullptr, windowFlags);
+        ImGui::Begin("Messages", nullptr, windowFlags);
         {
             AddClearButton();
             ImGui::SameLine();
@@ -58,10 +60,14 @@ namespace HeatTransfer::Visualisation
         ImGui::BeginChild(
             "ConsoleScroll", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
 
+        Theme::PushMonospaceFont();
+
         for (const auto& line : _logger->GetLines())
         {
             ImGui::TextUnformatted(line.c_str());
         }
+
+        Theme::PopMonospaceFont();
 
         ImGui::EndChild();
     }
