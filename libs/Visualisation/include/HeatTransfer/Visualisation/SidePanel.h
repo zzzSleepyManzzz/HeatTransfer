@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 #include "HeatTransfer/Core/Smoother.h"
@@ -44,6 +45,8 @@ namespace HeatTransfer::Visualisation
 
         static constexpr ImVec4 ERROR_COLOUR = {1.0f, 0.4f, 0.4f, 1.0f};
 
+        static constexpr float STATISTIC_LABEL_WIDTH = 8.0f;
+
         std::shared_ptr<SetupState> _setupState;
 
         void ShowSideBar();
@@ -86,5 +89,6 @@ namespace HeatTransfer::Visualisation
         static void AddErrorStatistics(const StatisticsData& statisticsData);
         static void AddResidualStatistics(const StatisticsData& statisticsData);
         static void AddConvergenceStatement(const StatisticsData& statisticsData);
+        static void AddStatistic(const char* label, const std::string& value);
     };
 }

@@ -100,4 +100,21 @@ namespace HeatTransfer::Visualisation
     {
         ImGui::PopStyleColor(4);
     }
+
+    void Theme::LoadFonts()
+    {
+        ImGuiIO& io = ImGui::GetIO();
+        io.Fonts->AddFontFromFileTTF(FONTS_DIR "/NotoSans-Regular.ttf");
+        io.Fonts->AddFontFromFileTTF(FONTS_DIR "/NotoSansMono-Regular.ttf");
+    }
+
+    void Theme::PushMonospaceFont()
+    {
+        ImGui::PushFont(ImGui::GetIO().Fonts->Fonts[MONOSPACE_FONT], 0.0f);
+    }
+
+    void Theme::PopMonospaceFont()
+    {
+        ImGui::PopFont();
+    }
 }

@@ -41,7 +41,7 @@ namespace HeatTransfer::Visualisation
         ImGui::SetNextWindowSize(ImVec2(displaySize.x / 5.0f, displaySize.y));
         ImGui::SetNextWindowPos(ImVec2(0, 0));
 
-        ImGui::Begin("Side Bar", nullptr, windowFlags);
+        ImGui::Begin("Simulation", nullptr, windowFlags);
         {
             AddProgress();
             AddSetup();
@@ -632,7 +632,7 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddStatistics()
     {
-        if (ImGui::CollapsingHeader("Statistics", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader("Summary", ImGuiTreeNodeFlags_DefaultOpen))
         {
             // For now, statistics will use the full Temperature tensor, not the downsampled slices
 
@@ -654,8 +654,9 @@ namespace HeatTransfer::Visualisation
     void SidePanel::AddPerformanceStatistics(const StatisticsData& statisticsData)
     {
         ImGui::SeparatorText("Performance");
-        ImGui::Text("Frame rate : %.1f FPS", ImGui::GetIO().Framerate);
-        ImGui::Text("Simulation duration : %.2f seconds", statisticsData.GetDurationInSeconds());
+        AddStatistic("Frame rate", std::format("{:.1f} FPS", ImGui::GetIO().Framerate));
+        AddStatistic("Simulation duration",
+                     std::format("{:.2f} seconds", statisticsData.GetDurationInSeconds()));
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
@@ -663,9 +664,12 @@ namespace HeatTransfer::Visualisation
     void SidePanel::AddTemperatureStatistics(const StatisticsData& statisticsData)
     {
         ImGui::SeparatorText("Temperature statistics");
-        ImGui::Text("Max Temperature  : %.2f K", statisticsData.GetMaxTemperature());
-        ImGui::Text("Min Temperature  : %.2f K", statisticsData.GetMinTemperature());
-        ImGui::Text("Mean Temperature : %.2f K", statisticsData.GetMeanTemperature());
+        AddStatistic("Max Temperature",
+                     std::format("{:.2f} K", statisticsData.GetMaxTemperature()));
+        AddStatistic("Min Temperature",
+                     std::format("{:.2f} K", statisticsData.GetMinTemperature()));
+        AddStatistic("Mean Temperature",
+                     std::format("{:.2f} K", statisticsData.GetMeanTemperature()));
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
@@ -675,10 +679,11 @@ namespace HeatTransfer::Visualisation
         const auto& finalError = statisticsData.GetFinalError();
 
         ImGui::SeparatorText("Final error information");
-        ImGui::Text("Number of iterations : %d", statisticsData.GetTotalIterations());
-        ImGui::Text("Final max  error     : %.4g", finalError.ErrorMax);
-        ImGui::Text("Final mean error     : %.4g", finalError.ErrorMean);
-        ImGui::Text("Final RMS  error     : %.4g", finalError.ErrorRMS);
+        AddStatistic("Number of iterations",
+                     std::format("{}", statisticsData.GetTotalIterations()));
+        AddStatistic("Final max error", std::format("{:.4g}", finalError.ErrorMax));
+        AddStatistic("Final mean error", std::format("{:.4g}", finalError.ErrorMean));
+        AddStatistic("Final RMS error", std::format("{:.4g}", finalError.ErrorRMS));
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
@@ -688,10 +693,11 @@ namespace HeatTransfer::Visualisation
         const auto& finalResidual = statisticsData.GetFinalResidual();
 
         ImGui::SeparatorText("Final residual information");
-        ImGui::Text("Number of iterations : %d", statisticsData.GetTotalIterations());
-        ImGui::Text("Final max  residual  : %.4g", finalResidual.ResidualMax);
-        ImGui::Text("Final mean residual  : %.4g", finalResidual.ResidualMean);
-        ImGui::Text("Final RMS  residual  : %.4g", finalResidual.ResidualRMS);
+        AddStatistic("Number of iterations",
+                     std::format("{}", statisticsData.GetTotalIterations()));
+        AddStatistic("Final max residual", std::format("{:.4g}", finalResidual.ResidualMax));
+        AddStatistic("Final mean residual", std::format("{:.4g}", finalResidual.ResidualMean));
+        AddStatistic("Final RMS residual", std::format("{:.4g}", finalResidual.ResidualRMS));
 
         ImGui::Dummy(ImVec2(0.0f, 5.0f));
     }
@@ -705,5 +711,15 @@ namespace HeatTransfer::Visualisation
                   "or lack of progression (low max error)";
 
         ImGui::TextWrapped("%s", convergenceStatement);
+    }
+
+    void SidePanel::AddStatistic(const char* label, const std::string& value)
+    {
+        const float valueOffset =
+            ImGui::GetCursorPosX() + STATISTIC_LABEL_WIDTH * ImGui::GetFontSize();
+
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine(valueOffset);
+        ImGui::Text(": %s", value.c_str());
     }
 }
