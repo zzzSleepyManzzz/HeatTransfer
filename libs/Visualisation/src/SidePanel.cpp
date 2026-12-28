@@ -19,10 +19,16 @@ namespace HeatTransfer::Visualisation
         : IPanel(logger), _setupState(setupState)
     {
         _setupState->PartPath = SimulationRunner::ExampleParts::GetDefaultPath().string();
+        _setupState->PartName = std::filesystem::path(_setupState->PartPath).filename().string();
         _setupState->PartUnits = 0;
         _setupState->CellsAlongLongestSide = 200;
         _setupState->PartChanged = true;
         _setupState->ExportPath = (std::filesystem::current_path() / "results.vtk").string();
+        _setupState->ImportPartRequested = false;
+        _setupState->SimulationParametersRequested = false;
+        _setupState->MaterialPropertiesRequested = false;
+        _setupState->ExportResultsRequested = false;
+        _setupState->ResetViewsRequested = false;
         _setupState->SimulationConfig = SimulationRunner::ExampleParts::CreateDefaultConfig();
         _setupState->TemporaryParameters = _setupState->SimulationConfig.Parameters;
     }
@@ -36,10 +42,11 @@ namespace HeatTransfer::Visualisation
     void SidePanel::ShowSideBar()
     {
         ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+        ImVec2 workAreaPosition = ImGui::GetMainViewport()->WorkPos;
+        ImVec2 workAreaSize = ImGui::GetMainViewport()->WorkSize;
 
-        ImGui::SetNextWindowSize(ImVec2(displaySize.x / 5.0f, displaySize.y));
-        ImGui::SetNextWindowPos(ImVec2(0, 0));
+        ImGui::SetNextWindowSize(ImVec2(workAreaSize.x / 5.0f, workAreaSize.y));
+        ImGui::SetNextWindowPos(workAreaPosition);
 
         ImGui::Begin("Simulation", nullptr, windowFlags);
         {
@@ -65,6 +72,12 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddSetup()
     {
+        if (_setupState->ImportPartRequested || _setupState->SimulationParametersRequested ||
+            _setupState->MaterialPropertiesRequested || _setupState->ExportResultsRequested)
+        {
+            ImGui::SetNextItemOpen(true);
+        }
+
         if (ImGui::CollapsingHeader("Setup", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::Dummy(ImVec2(0.0f, 5.0f));
@@ -107,8 +120,9 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddImportPartButton()
     {
-        if (ImGui::Button("Import Part", ImVec2(-1, 0)))
+        if (ImGui::Button("Import Part", ImVec2(-1, 0)) || _setupState->ImportPartRequested)
         {
+            _setupState->ImportPartRequested = false;
             _setupState->PartError.clear();
 
             ImGui::OpenPopup("Import part geometry");
@@ -292,6 +306,7 @@ namespace HeatTransfer::Visualisation
             _setupState->SimulationConfig.BoundaryConditions = {};
         }
 
+        _setupState->PartName = std::filesystem::path(_setupState->PartPath).filename().string();
         _setupState->SimulationConfig.PartGeometry = partGeometry;
         _setupState->SimulationConfig.Parameters = parameters;
         _setupState->TemporaryParameters = parameters;
@@ -303,7 +318,7 @@ namespace HeatTransfer::Visualisation
 
         _logger->Add(std::format("Imported {}: {} triangles on a grid of {} x {} x {} points, "
                                  "with a spacing of {:.3g} mm",
-                                 std::filesystem::path(_setupState->PartPath).filename().string(),
+                                 _setupState->PartName,
                                  _setupState->SimulationConfig.PartGeometry.size(),
                                  parameters.Columns,
                                  parameters.Rows,
@@ -313,8 +328,11 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddParametersButton()
     {
-        if (ImGui::Button("Simulation Parameters", ImVec2(-1, 0)))
+        if (ImGui::Button("Simulation Parameters", ImVec2(-1, 0)) ||
+            _setupState->SimulationParametersRequested)
         {
+            _setupState->SimulationParametersRequested = false;
+
             ImGui::OpenPopup("Modify simulation parameters");
         }
 
@@ -437,8 +455,11 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddMaterialPropertiesButton()
     {
-        if (ImGui::Button("Material Properties", ImVec2(-1, 0)))
+        if (ImGui::Button("Material Properties", ImVec2(-1, 0)) ||
+            _setupState->MaterialPropertiesRequested)
         {
+            _setupState->MaterialPropertiesRequested = false;
+
             ImGui::OpenPopup("Modify material properties");
         }
 
@@ -556,8 +577,9 @@ namespace HeatTransfer::Visualisation
     {
         ImGui::BeginDisabled(_model->IsSimulationRunning());
 
-        if (ImGui::Button("Export Results", ImVec2(-1, 0)))
+        if (ImGui::Button("Export Results", ImVec2(-1, 0)) || _setupState->ExportResultsRequested)
         {
+            _setupState->ExportResultsRequested = false;
             _setupState->ExportError.clear();
 
             ImGui::OpenPopup("Export results");

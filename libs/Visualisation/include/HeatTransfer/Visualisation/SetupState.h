@@ -18,6 +18,7 @@ namespace HeatTransfer::Visualisation
         int ErrorTrackingMetric = 0;    // MAX by default
 
         std::string PartPath;
+        std::string PartName;
         int PartUnits;
         int CellsAlongLongestSide;
         std::string PartError;
@@ -25,6 +26,12 @@ namespace HeatTransfer::Visualisation
 
         std::string ExportPath;
         std::string ExportError;
+
+        bool ImportPartRequested;
+        bool SimulationParametersRequested;
+        bool MaterialPropertiesRequested;
+        bool ExportResultsRequested;
+        bool ResetViewsRequested;
 
         HeatTransfer::SimulationRunner::SimulationConfig SimulationConfig = {
             .Parameters = Core::SimulationParameters::Default(),

@@ -27,6 +27,8 @@ add_library(Visualisation
     src/ViewControls.cpp
     src/PartConditions.cpp
     src/ConsolePanel.cpp
+    src/MenuBar.cpp
+    src/StatusBar.cpp
     src/Theme.cpp
 
     ${implot3d_SOURCE_DIR}/implot3d.cpp

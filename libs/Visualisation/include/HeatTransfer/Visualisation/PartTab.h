@@ -19,6 +19,7 @@ namespace HeatTransfer::Visualisation
         PartTab(std::shared_ptr<ConsoleLogger> logger, std::shared_ptr<SetupState> setupState);
         void UpdatePartData();
         void Render();
+        void ResetView();
 
     private:
         static constexpr float PART_VIEW_WIDTH = 0.7f;
