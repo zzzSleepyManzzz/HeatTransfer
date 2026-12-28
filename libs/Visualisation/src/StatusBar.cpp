@@ -32,7 +32,7 @@ namespace HeatTransfer::Visualisation
             if (ImGui::BeginMenuBar())
             {
                 AddStatus();
-                AddAnalysisType();
+                AddFrameRateAndAnalysisType();
 
                 ImGui::EndMenuBar();
             }
@@ -71,13 +71,16 @@ namespace HeatTransfer::Visualisation
         return std::format("Running iteration {}", _model->GetCurrentIteration());
     }
 
-    void StatusBar::AddAnalysisType()
+    void StatusBar::AddFrameRateAndAnalysisType()
     {
         const bool isTransient = _setupState->SimulationConfig.InitialConditions.has_value();
-        const char* analysisType = isTransient ? "Transient" : "Steady-state";
 
-        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(analysisType).x -
+        const std::string text = std::format("{:.0f} FPS  ·  {}",
+                                             ImGui::GetIO().Framerate,
+                                             isTransient ? "Transient" : "Steady-state");
+
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(text.c_str()).x -
                              ImGui::GetStyle().ItemSpacing.x);
-        ImGui::TextDisabled("%s", analysisType);
+        ImGui::TextDisabled("%s", text.c_str());
     }
 }

@@ -44,14 +44,15 @@ namespace HeatTransfer::Visualisation
         static constexpr long long MAX_GRID_POINTS = 20'000'000;
 
         static constexpr ImVec4 ERROR_COLOUR = {1.0f, 0.4f, 0.4f, 1.0f};
-
-        static constexpr float STATISTIC_LABEL_WIDTH = 8.0f;
+        static constexpr ImVec4 LABEL_COLOUR = {0.62f, 0.64f, 0.67f, 1.0f};
+        static constexpr ImVec4 RUNNING_COLOUR = {0.35f, 0.58f, 0.9f, 1.0f};
+        static constexpr ImVec4 CONVERGED_COLOUR = {0.37f, 0.72f, 0.47f, 1.0f};
+        static constexpr ImVec4 NOT_CONVERGED_COLOUR = {0.9f, 0.55f, 0.25f, 1.0f};
 
         std::shared_ptr<SetupState> _setupState;
 
         void ShowSideBar();
 
-        void AddProgress();
         void AddSetup();
         void AddAnalysisTypeComboBox();
         void AddImportPartButton();
@@ -83,12 +84,16 @@ namespace HeatTransfer::Visualisation
         void AddExportResultsPopupButtons();
         bool ExportResults();
 
-        void AddStatistics();
-        static void AddPerformanceStatistics(const StatisticsData& statisticsData);
-        static void AddTemperatureStatistics(const StatisticsData& statisticsData);
-        static void AddErrorStatistics(const StatisticsData& statisticsData);
-        static void AddResidualStatistics(const StatisticsData& statisticsData);
-        static void AddConvergenceStatement(const StatisticsData& statisticsData);
-        static void AddStatistic(const char* label, const std::string& value);
+        void AddSummary();
+        void AddRunStatus(const StatisticsData& statisticsData);
+        static void
+        AddStatusLine(const ImVec4& colour, const char* status, const std::string& detail);
+        void AddRunSummary(const StatisticsData& statisticsData);
+        static void AddSummaryRow(const char* label, const std::string& value);
+        static void AddRightAlignedText(const std::string& text);
+        static void AddTemperatureSummary(const StatisticsData& statisticsData);
+        static void AddFinalIterationSummary(const StatisticsData& statisticsData);
+        static void AddFinalIterationHeader();
+        static void AddFinalIterationRow(const char* label, double error, double residual);
     };
 }
