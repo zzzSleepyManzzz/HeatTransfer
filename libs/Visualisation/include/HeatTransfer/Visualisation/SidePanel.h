@@ -60,6 +60,8 @@ namespace HeatTransfer::Visualisation
         static void AddPopupHeader(const char* firstLine, const char* secondLine);
         void AddExamplePartCombo();
         void AddImportPartInputs();
+        static bool AddPathInputWithBrowseButton(const char* label, std::string& path);
+        void BrowseForPart();
         void AddLoadedPartSummary();
         void AddImportPartPopupButtons();
         static bool AddOkButton();
@@ -81,6 +83,7 @@ namespace HeatTransfer::Visualisation
         void StartSimulation();
         void AddExportResultsButton();
         void AddExportPathInput();
+        void BrowseForExportPath();
         void AddExportResultsPopupButtons();
         bool ExportResults();
 
