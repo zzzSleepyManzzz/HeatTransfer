@@ -1,564 +1,483 @@
 #include "HeatTransfer/Visualisation/PlotsPanel.h"
 
+#include <algorithm>
+#include <format>
+#include <string>
+
+#include <tracy/Tracy.hpp>
+
+#include "HeatTransfer/Visualisation/MeshPlotter.h"
+#include "HeatTransfer/Visualisation/OutlinePlotter.h"
+#include "HeatTransfer/Visualisation/PlotAxes.h"
+#include "HeatTransfer/Visualisation/Slicer.h"
+#include "HeatTransfer/Visualisation/Theme.h"
+#include "HeatTransfer/Visualisation/ViewControls.h"
+
 namespace HeatTransfer::Visualisation
 {
-    PlotsPanel::PlotsPanel(std::shared_ptr<ConsoleLogger> logger)
+    PlotsPanel::PlotsPanel(std::shared_ptr<ConsoleLogger> logger,
+                           std::shared_ptr<SetupState> setupState)
         : IPanel(logger)
-        , _temperatureSurfacePlotState(std::make_shared<TemperatureSurfacePlotState>())
-        , _residualSurfacePlotState(std::make_shared<ResidualSurfacePlotState>())
-        , _heatMapState(std::make_shared<HeatMapState>())
-        , _errorPlotsState(std::make_shared<ErrorPlotsState>())
-        , _residualConvergencePlotsState(std::make_shared<ResidualConvergencePlotsState>())
+        , _setupState(setupState)
+        , _partTab(std::make_shared<PartTab>(logger, setupState))
+        , _volumeViewState(std::make_shared<VolumeViewState>())
+        , _temperatureVolumeMeshCache(std::make_shared<VolumeMeshCache>())
+        , _residualVolumeMeshCache(std::make_shared<VolumeMeshCache>())
+        , _convergencePlotsState(std::make_shared<ConvergencePlotsState>(
+              ConvergencePlotsState{.Metric = ConvergenceMetric::RESIDUAL}))
     {
     }
 
     void PlotsPanel::Render(std::shared_ptr<RendererModel> model)
     {
         _model = model;
+        ResetViewsIfNeeded();
+        ResetViewsIfRequested();
         ShowPlotsWindow();
+    }
+
+    void PlotsPanel::ResetViewsIfNeeded()
+    {
+        const auto data = _model->GetRenderFrameData();
+
+        if (_shownRenderFrameData == data)
+            return;
+
+        _shownRenderFrameData = data;
+
+        _convergencePlotsState->ResetZoom = true;
+
+        const auto config = _model->GetSimulationConfig();
+
+        if (_shownSimulationConfig == config)
+            return;
+
+        _shownSimulationConfig = config;
+        _shownPartData = std::make_shared<PartData>(config->PartGeometry, SHARP_EDGE_ANGLE_DEGREES);
+
+        _volumeViewState->ResetZoom = true;
+    }
+
+    void PlotsPanel::ResetViewsIfRequested()
+    {
+        if (!_setupState->ResetViewsRequested)
+            return;
+
+        _volumeViewState->ResetZoom = true;
+        _convergencePlotsState->ResetZoom = true;
+        _partTab->ResetView();
+
+        _setupState->ResetViewsRequested = false;
     }
 
     void PlotsPanel::ShowPlotsWindow()
     {
         ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-        ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+        ImVec2 workAreaPosition = ImGui::GetMainViewport()->WorkPos;
+        ImVec2 workAreaSize = ImGui::GetMainViewport()->WorkSize;
 
-        ImGui::SetNextWindowSize(ImVec2(displaySize.x * 4.0f / 5.0f, displaySize.y * 3.0f / 4.0f));
-        ImGui::SetNextWindowPos(ImVec2(displaySize.x / 5.0f, 0));
+        ImGui::SetNextWindowSize(
+            ImVec2(workAreaSize.x * 4.0f / 5.0f, workAreaSize.y * 3.0f / 4.0f));
+        ImGui::SetNextWindowPos(
+            ImVec2(workAreaPosition.x + workAreaSize.x / 5.0f, workAreaPosition.y));
 
-        ImGui::Begin("Plots", nullptr, windowFlags);
+        ImGui::Begin("Results", nullptr, windowFlags);
         {
             ImGui::Dummy(ImVec2(0.0f, 10.0f));
-            if (ImGui::BeginTabBar("Plot Tabs"))
-            {
-                if (ImGui::BeginTabItem("Surface Plot"))
-                {
-                    CreateTemperatureSurfacePlot();
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Heat Map"))
-                {
-                    CreateHeatMap();
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Error plot"))
-                {
-                    CreateErrorPlots();
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Residual plot"))
-                {
-                    CreateResidualSurfacePlot();
-
-                    ImGui::EndTabItem();
-                }
-
-                if (ImGui::BeginTabItem("Residual convergence"))
-                {
-                    CreateResidualConvergencePlots();
-
-                    ImGui::EndTabItem();
-                }
-                ImGui::EndTabBar();
-            }
+            CreatePlotTabs();
         }
         ImGui::End();
     }
 
-    void PlotsPanel::CreateTemperatureSurfacePlot()
+    void PlotsPanel::CreatePlotTabs()
     {
-        auto plotData = _model->GetRenderFrameData();
-
-        ImPlot3DSurfaceFlags surfacePlotFlags = ImPlot3DSurfaceFlags_None;
-
-        // Reset zoom button
-
-        if (ImGui::Button("Reset zoom"))
+        if (ImGui::BeginTabBar("Plot Tabs"))
         {
-            _temperatureSurfacePlotState->ResetZoom = true;
+            const bool isStartup = ImGui::IsWindowAppearing();
+
+            const auto partTabFlags = _setupState->PartChanged && !isStartup
+                                          ? ImGuiTabItemFlags_SetSelected
+                                          : ImGuiTabItemFlags_None;
+            const auto temperatureTabFlags =
+                isStartup ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+
+            _partTab->UpdatePartData();
+
+            if (ImGui::BeginTabItem("Part", nullptr, partTabFlags))
+            {
+                _partTab->Render();
+
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("Temperature", nullptr, temperatureTabFlags))
+            {
+                CreateVolumeView(PlotField::TEMPERATURE);
+
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("Residual"))
+            {
+                CreateVolumeView(PlotField::RESIDUAL);
+
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("Convergence"))
+            {
+                CreateConvergencePlots(*_convergencePlotsState);
+
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
+    }
+
+    void PlotsPanel::CreateVolumeView(PlotField field)
+    {
+        auto data = _model->GetRenderFrameData();
+        auto config = _model->GetSimulationConfig();
+        auto& state = *_volumeViewState;
+
+        const bool isResidual = field == PlotField::RESIDUAL;
+        auto& meshCache = isResidual ? *_residualVolumeMeshCache : *_temperatureVolumeMeshCache;
+        int& colorMap = isResidual ? state.ResidualColorMap : state.TemperatureColorMap;
+
+        CreateDisplayControls(colorMap);
+        CreateSliceControls(field);
+        CreateTimeStepSlider();
+
+        meshCache.Update(data, config, field, state); // Only updates when needed
+
+        CreateVolumePlot(field, meshCache, colorMap);
+
+        CreateColourBar(field, colorMap);
+    }
+
+    void PlotsPanel::CreateDisplayControls(int& colorMap)
+    {
+        auto& state = *_volumeViewState;
+
+        const float itemWidth = ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS;
+        const float groupSpacing = ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS;
+
+        ViewControls::Create(state.ResetZoom, state.ViewScale);
+
+        ImGui::SameLine(0.0f, groupSpacing);
+        ImGui::TextUnformatted("Colour map");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(itemWidth);
+
+        ImGui::Combo("##Colour map", &colorMap, COLOR_MAP_OPTIONS, IM_ARRAYSIZE(COLOR_MAP_OPTIONS));
+
+        ImGui::SameLine(0.0f, groupSpacing);
+        ImGui::Checkbox("Show lines", &state.ShowLines);
+
+        ImGui::SameLine(0.0f, groupSpacing);
+        ImGui::Checkbox("Show surface", &state.ShowSurface);
+    }
+
+    void PlotsPanel::CreateSliceControls(PlotField field)
+    {
+        // One checkbox and slider per slicing plane, disabled while the surface hides the slices
+
+        const float groupSpacing = ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS;
+
+        ImGui::BeginDisabled(_volumeViewState->ShowSurface);
+
+        for (int axis = 0; axis < 3; axis++)
+        {
+            ImGui::PushID(axis);
+
+            if (axis > 0)
+                ImGui::SameLine(0.0f, groupSpacing);
+
+            CreateSliceControl(field, axis);
+
+            ImGui::PopID();
         }
 
-        // ColorMap combo box, hide lines and remove lines checkboxes
+        ImGui::EndDisabled();
+    }
 
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
+    void PlotsPanel::CreateSliceControl(PlotField field, int axis)
+    {
+        auto data = _model->GetRenderFrameData();
+        auto config = _model->GetSimulationConfig();
+        auto& state = *_volumeViewState;
 
-        ImGui::Combo("Color map type",
-                     &_temperatureSurfacePlotState->SelectedColorMap,
-                     COLOR_MAP_OPTIONS,
-                     IM_ARRAYSIZE(COLOR_MAP_OPTIONS));
+        const auto& fieldValues = data->GetField(field);
 
+        ImGui::Checkbox(PLANE_LABELS[axis], &state.ShowPlane[axis]);
         ImGui::SameLine();
 
-        if (ImGui::Checkbox("Hide lines", &_temperatureSurfacePlotState->HideLinesOn))
+        int index = Slicer::ClampIndex(fieldValues, (SliceAxis)axis, state.PlaneIndex[axis]);
+        const auto position =
+            std::format("{:.1f} mm", index * config->Parameters.GridSpacing * 1000.0);
+
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * Theme::TOOLBAR_ITEM_WIDTH_EMS);
+
+        if (ImGui::SliderInt("##Index",
+                             &index,
+                             0,
+                             Slicer::AxisSize(fieldValues, (SliceAxis)axis) - 1,
+                             position.c_str()))
         {
+            state.PlaneIndex[axis] = index;
         }
-        if (_temperatureSurfacePlotState->HideLinesOn)
+    }
+
+    void PlotsPanel::CreateTimeStepSlider()
+    {
+        // Only for transient results
+
+        auto data = _model->GetRenderFrameData();
+        const int numberOfTimeSteps = data->GetNumberOfTimeSteps();
+
+        if (numberOfTimeSteps == 0)
+            return;
+
+        int timeStep = data->GetTimeStep();
+
+        ImGui::SameLine(0.0f, ImGui::GetFontSize() * Theme::TOOLBAR_GROUP_SPACING_EMS);
+        ImGui::TextUnformatted("Time step");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * TIME_STEP_SLIDER_WIDTH_EMS);
+
+        if (ImGui::SliderInt("##Time step", &timeStep, 0, numberOfTimeSteps))
         {
-            surfacePlotFlags |= ImPlot3DSurfaceFlags_NoLines;
+            data->SetTimeStep(timeStep);
         }
 
         ImGui::SameLine();
+        ImGui::Text("Time: %.6g s",
+                    data->GetTimeStep() * _model->GetSimulationConfig()->Parameters.TimeStep);
+    }
 
-        if (ImGui::Checkbox("Remove fill", &_temperatureSurfacePlotState->RemoveFillOn))
-        {
-        }
-        if (_temperatureSurfacePlotState->RemoveFillOn)
-        {
-            surfacePlotFlags |= ImPlot3DSurfaceFlags_NoFill;
-        }
+    void PlotsPanel::CreateVolumePlot(PlotField field, VolumeMeshCache& meshCache, int colorMap)
+    {
+        auto data = _model->GetRenderFrameData();
+        auto config = _model->GetSimulationConfig();
+        auto& state = *_volumeViewState;
 
-        // Create surface plot
+        const auto& fieldValues = data->GetField(field);
 
-        ImPlot3D::PushColormap(_temperatureSurfacePlotState->SelectedColorMap);
+        const double xMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::X) - 1);
+        const double yMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Y) - 1);
+        const double zMax = std::max(1.0, (double)Slicer::AxisSize(fieldValues, SliceAxis::Z) - 1);
 
-        ImPlot3DFlags plot3DFlags = ImPlot3DFlags_NoPan;
+        ImPlot3D::PushColormap(colorMap);
+        ImPlot3D::PushStyleVar(ImPlot3DStyleVar_ViewScaleFactor, state.ViewScale);
+
         auto plotWindowWidth = ImGui::GetWindowSize().x;
 
-        if (ImPlot3D::BeginPlot("## Temperature", ImVec2(plotWindowWidth * 0.93, -1), plot3DFlags))
+        if (ImPlot3D::BeginPlot("## Volume",
+                                ImVec2(plotWindowWidth * 0.93f, -1),
+                                ImPlot3DFlags_NoPan | ImPlot3DFlags_NoZoom | ImPlot3DFlags_NoClip))
         {
-            ImPlot3D::SetupAxes("Width [pixels]", "Length [pixels]", "Temperature [K]");
+            PlotAxes::SetupVolumeAxes(
+                xMax, yMax, zMax, config->Parameters.GridSpacing, state.ResetZoom);
 
-            if (_temperatureSurfacePlotState->ResetZoom)
-            {
-                ImPlot3D::SetupAxesLimits(plotData->Get_X_Min(),
-                                          plotData->Get_X_Max(),
-                                          plotData->Get_Y_Min(),
-                                          plotData->Get_Y_Max(),
-                                          plotData->Get_Temperature_Min(),
-                                          plotData->Get_Temperature_Max(),
-                                          ImPlot3DCond_Always);
-                _temperatureSurfacePlotState->ResetZoom = false;
-                ImPlot3D::SetupBoxRotation(30, -45, true, ImPlot3DCond_Always);
-            }
-            else
-            {
-                ImPlot3D::SetupAxesLimits(plotData->Get_X_Min(),
-                                          plotData->Get_X_Max(),
-                                          plotData->Get_Y_Min(),
-                                          plotData->Get_Y_Max(),
-                                          plotData->Get_Temperature_Min(),
-                                          plotData->Get_Temperature_Max(),
-                                          ImPlot3DCond_Once);
-                ImPlot3D::SetupBoxRotation(30, -45, true, ImPlot3DCond_Once);
-            }
+            state.ResetZoom = false;
 
-            ImPlot3DSpec spec;
-            spec.FillAlpha = 1.0f;
-            spec.Flags = surfacePlotFlags;
-            spec.LineColor = ImPlot3D::GetColormapColor(1);
-
-            ImPlot3D::PlotSurface("## Temperature Surface Plot",
-                                  plotData->Get_X_Values().data(),
-                                  plotData->Get_Y_Values().data(),
-                                  plotData->Get_Temperature_Values().data(),
-                                  plotData->GetCols(),
-                                  plotData->GetRows(),
-                                  0.0,
-                                  0.0,
-                                  spec);
+            PlotVolumeMeshes(meshCache);
 
             ImPlot3D::EndPlot();
         }
 
+        ImPlot3D::PopStyleVar();
         ImPlot3D::PopColormap();
-
-        // Create color bar
-
-        ImGui::SameLine();
-        ImPlot::PushColormap(_temperatureSurfacePlotState->SelectedColorMap);
-        ImPlot::ColormapScale("Temperature [K]",
-                              plotData->Get_Temperature_Min(),
-                              plotData->Get_Temperature_Max(),
-                              ImVec2(-1, -1));
-        ImPlot::PopColormap();
     }
 
-    void PlotsPanel::CreateResidualSurfacePlot()
+    void PlotsPanel::PlotVolumeMeshes(VolumeMeshCache& meshCache)
     {
-        auto plotData = _model->GetRenderFrameData();
+        // Back-face culling. ImPlot3D has no depth buffer, it draws triangles sorted by the
+        // depth of their centre, which gets the order wrong where a hidden face meets a
+        // visible one. A face is visible when its outward normal points towards the camera,
+        // i.e. has a positive depth after the plot rotation
 
-        ImPlot3DSurfaceFlags surfacePlotFlags = ImPlot3DSurfaceFlags_None;
+        auto config = _model->GetSimulationConfig();
+        auto& state = *_volumeViewState;
 
-        // Reset zoom button
+        const auto& rotation = ImPlot3D::GetCurrentPlot()->Rotation;
 
-        if (ImGui::Button("Reset zoom"))
+        auto partMesh = meshCache.GetPartMesh().BuildFrontFaces(rotation);
+        MeshPlotter::Plot("##Part", partMesh);
+
+        if (state.ShowSurface && state.ShowLines)
         {
-            _residualSurfacePlotState->ResetZoom = true;
+            OutlinePlotter::Plot(*_shownPartData, config->Parameters.GridSpacing);
         }
 
-        // ColorMap combo box, hide lines and remove lines checkboxes
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
-
-        ImGui::Combo("Color map type",
-                     &_residualSurfacePlotState->SelectedColorMap,
-                     COLOR_MAP_OPTIONS,
-                     IM_ARRAYSIZE(COLOR_MAP_OPTIONS));
-
-        ImGui::SameLine();
-
-        if (ImGui::Checkbox("Hide lines", &_residualSurfacePlotState->HideLinesOn))
-        {
-        }
-        if (_residualSurfacePlotState->HideLinesOn)
-        {
-            surfacePlotFlags |= ImPlot3DSurfaceFlags_NoLines;
-        }
-
-        ImGui::SameLine();
-
-        if (ImGui::Checkbox("Remove fill", &_residualSurfacePlotState->RemoveFillOn))
-        {
-        }
-        if (_residualSurfacePlotState->RemoveFillOn)
-        {
-            surfacePlotFlags |= ImPlot3DSurfaceFlags_NoFill;
-        }
-
-        // Create surface plot
-
-        ImPlot3D::PushColormap(_residualSurfacePlotState->SelectedColorMap);
-
-        ImPlot3DFlags plot3DFlags = ImPlot3DFlags_NoPan;
-        auto plotWindowWidth = ImGui::GetWindowSize().x;
-
-        if (ImPlot3D::BeginPlot("## Temperature", ImVec2(plotWindowWidth * 0.93, -1), plot3DFlags))
-        {
-            ImPlot3D::SetupAxes("Width [pixels]", "Length [pixels]", "Residual");
-
-            if (_residualSurfacePlotState->ResetZoom)
-            {
-                ImPlot3D::SetupAxesLimits(plotData->Get_X_Min(),
-                                          plotData->Get_X_Max(),
-                                          plotData->Get_Y_Min(),
-                                          plotData->Get_Y_Max(),
-                                          plotData->Get_Residual_Min(),
-                                          plotData->Get_Residual_Max(),
-                                          ImPlot3DCond_Always);
-                _residualSurfacePlotState->ResetZoom = false;
-                ImPlot3D::SetupBoxRotation(30, -45, true, ImPlot3DCond_Always);
-            }
-            else
-            {
-                ImPlot3D::SetupAxesLimits(plotData->Get_X_Min(),
-                                          plotData->Get_X_Max(),
-                                          plotData->Get_Y_Min(),
-                                          plotData->Get_Y_Max(),
-                                          plotData->Get_Residual_Min(),
-                                          plotData->Get_Residual_Max(),
-                                          ImPlot3DCond_Once);
-                ImPlot3D::SetupBoxRotation(30, -45, true, ImPlot3DCond_Once);
-            }
-
-            ImPlot3DSpec spec;
-            spec.FillAlpha = 1.0f;
-            spec.Flags = surfacePlotFlags;
-            spec.LineColor = ImPlot3D::GetColormapColor(1);
-
-            ImPlot3D::PlotSurface("## Residual Surface Plot",
-                                  plotData->Get_X_Values().data(),
-                                  plotData->Get_Y_Values().data(),
-                                  plotData->Get_Residual_Values().data(),
-                                  plotData->GetCols(),
-                                  plotData->GetRows(),
-                                  0.0,
-                                  0.0,
-                                  spec);
-
-            ImPlot3D::EndPlot();
-        }
-
-        ImPlot3D::PopColormap();
-
-        // Create color bar
-
-        ImGui::SameLine();
-        ImPlot::PushColormap(_residualSurfacePlotState->SelectedColorMap);
-        ImPlot::ColormapScale(
-            "Residual", plotData->Get_Residual_Min(), plotData->Get_Residual_Max(), ImVec2(-1, -1));
-        ImPlot::PopColormap();
+        // Empty when the surface is shown
+        MeshPlotter::Plot("##Slices", meshCache.GetSliceMesh());
     }
 
-    void PlotsPanel::CreateHeatMap()
+    void PlotsPanel::CreateColourBar(PlotField field, int colorMap)
     {
         auto data = _model->GetRenderFrameData();
 
-        // Color map combo box
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
-
-        ImGui::Combo("Color map type",
-                     &_heatMapState->SelectedColorMap,
-                     COLOR_MAP_OPTIONS,
-                     IM_ARRAYSIZE(COLOR_MAP_OPTIONS));
-
-        // Create heat map
-
-        ImPlot::PushColormap(_heatMapState->SelectedColorMap);
-
-        auto plotWindowWidth = ImGui::GetWindowSize().x;
-
-        if (ImPlot::BeginPlot(
-                "Temperature Heat Map", ImVec2(plotWindowWidth * 0.93, -1), ImPlotFlags_NoLegend))
-        {
-            ImPlot::SetupAxes(
-                "Length [pixels]", "Width [pixels]", ImPlotAxisFlags_None, ImPlotAxisFlags_None);
-            ImPlot::SetupAxesLimits(data->Get_X_Min(),
-                                    data->Get_X_Max(),
-                                    data->Get_Y_Min(),
-                                    data->Get_Y_Max(),
-                                    ImPlotCond_Always);
-
-            ImPlot::PlotHeatmap("Plotted Heat Map",
-                                data->Get_Temperature_Values().data(),
-                                data->GetRows(),
-                                data->GetCols(),
-                                data->Get_Temperature_Min(),
-                                data->Get_Temperature_Max(),
-                                nullptr,
-                                ImPlotPoint(data->Get_X_Min(), data->Get_Y_Min()),
-                                ImPlotPoint(data->Get_X_Max(), data->Get_Y_Max()));
-
-            ImPlot::EndPlot();
-        }
-
-        // Create color bar
+        const char* valueLabel = field == PlotField::RESIDUAL ? "Residual" : "Temperature [K]";
 
         ImGui::SameLine();
-        ImPlot::ColormapScale("Temperature [K]",
-                              data->Get_Temperature_Min(),
-                              data->Get_Temperature_Max(),
-                              ImVec2(-1, -1));
+        ImPlot::PushColormap(colorMap);
+
+        ImPlot::ColormapScale(
+            valueLabel, data->GetFieldMin(field), data->GetFieldMax(field), ImVec2(-1, -1));
+
         ImPlot::PopColormap();
     }
 
-    void PlotsPanel::CreateErrorPlots()
+    void PlotsPanel::CreateConvergencePlots(ConvergencePlotsState& state)
     {
-        auto plotData = _model->GetRenderFrameData();
-
-        const auto& iterations = plotData->Get_Iterations();
-        const auto& maxErrors = plotData->Get_MaxErrors();
-        const auto& meanErrors = plotData->Get_MeanErrors();
-        const auto& rmsErrors = plotData->Get_RMS_Errors();
-
-        auto iterations_min = plotData->Get_Iterations_Min();
-        auto iterations_max = plotData->Get_Iterations_Max();
-
-        auto maxErrors_min = plotData->Get_MaxErrors_Min();
-        auto maxErrors_max = plotData->Get_MaxErrors_Max();
-
-        auto meanErrors_min = plotData->Get_MeanErrors_Min();
-        auto meanErrors_max = plotData->Get_MeanErrors_Max();
-
-        auto rmsErrors_min = plotData->Get_RMS_Errors_Min();
-        auto rmsErrors_max = plotData->Get_RMS_Errors_Max();
-
         // Reset zoom
 
         if (ImGui::Button("Reset zoom"))
         {
-            _errorPlotsState->ResetZoom = true;
+            state.ResetZoom = true;
         }
 
-        // Print error history button
+        ImGui::SameLine();
+        CreateMetricCombo(state);
 
-        if (ImGui::Button("Print error history"))
+        // Print history button
+
+        ImGui::SameLine();
+
+        const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
+
+        if (ImGui::Button(isResidual ? "Print residual history" : "Print error history"))
         {
-            _logger->AddSpace();
-            _logger->Add("================ Errors ================");
-            _logger->AddSpace();
-
-            for (auto i = 0u; i < iterations.size(); i++)
-            {
-                _logger->Add(std::format("Iter {:4}  |  Max {:.4e}  |  Mean {:.4e}  |  RMS {:.4e}",
-                                         (int)iterations[i],
-                                         maxErrors[i],
-                                         meanErrors[i],
-                                         rmsErrors[i]));
-            }
-
-            _logger->AddSpace();
-            _logger->Add("========================================");
-            _logger->AddSpace();
+            PrintConvergenceHistory(state.Metric);
         }
 
-        // Create line plots
+        // Create line plot
 
-        ImPlot::PushStyleVar(ImPlotStyleVar_LineWeight, 3.0f);
+        CreateConvergencePlot(state);
 
-        if (ImPlot::BeginPlot("Max errors against iterations"))
-        {
-            ImPlot::SetupAxes("Iterations", "Max error");
-
-            if (_errorPlotsState->ResetZoom)
-            {
-                ImPlot::SetupAxisLimits(
-                    ImAxis_X1, iterations_min, iterations_max, ImPlotCond_Always);
-                ImPlot::SetupAxisLimits(ImAxis_Y1, maxErrors_min, maxErrors_max, ImPlotCond_Always);
-            }
-
-            ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            ImPlot::PlotLine(
-                "## Max Error", iterations.data(), maxErrors.data(), iterations.size());
-            ImPlot::EndPlot();
-        }
-
-        if (ImPlot::BeginPlot("Mean errors against iteration"))
-        {
-            ImPlot::SetupAxes("Iterations", "Mean error");
-
-            if (_errorPlotsState->ResetZoom)
-            {
-                ImPlot::SetupAxisLimits(
-                    ImAxis_X1, iterations_min, iterations_max, ImPlotCond_Always);
-                ImPlot::SetupAxisLimits(
-                    ImAxis_Y1, meanErrors_min, meanErrors_max, ImPlotCond_Always);
-            }
-
-            ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            ImPlot::PlotLine(
-                "## Mean Error", iterations.data(), meanErrors.data(), iterations.size());
-            ImPlot::EndPlot();
-        }
-
-        if (ImPlot::BeginPlot("RMS errors against iteration"))
-        {
-            ImPlot::SetupAxes("Iterations", "RMS error");
-
-            if (_errorPlotsState->ResetZoom)
-            {
-                ImPlot::SetupAxisLimits(
-                    ImAxis_X1, iterations_min, iterations_max, ImPlotCond_Always);
-                ImPlot::SetupAxisLimits(ImAxis_Y1, rmsErrors_min, rmsErrors_max, ImPlotCond_Always);
-            }
-
-            ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            ImPlot::PlotLine(
-                "## RMS Error", iterations.data(), rmsErrors.data(), iterations.size());
-            ImPlot::EndPlot();
-        }
-
-        _errorPlotsState->ResetZoom = false;
-
-        ImPlot::PopStyleVar();
+        state.ResetZoom = false;
     }
 
-    void PlotsPanel::CreateResidualConvergencePlots()
+    void PlotsPanel::CreateMetricCombo(ConvergencePlotsState& state)
     {
-        auto plotData = _model->GetRenderFrameData();
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.25f);
 
-        const auto& iterations = plotData->Get_Iterations();
-        const auto& maxResiduals = plotData->Get_MaxResiduals();
-        const auto& meanResiduals = plotData->Get_MeanResiduals();
-        const auto& rmsResiduals = plotData->Get_RMS_Residuals();
+        int metric = (int)state.Metric;
 
-        auto iterations_min = plotData->Get_Iterations_Min();
-        auto iterations_max = plotData->Get_Iterations_Max();
-
-        auto maxResiduals_min = plotData->Get_MaxResiduals_Min();
-        auto maxResiduals_max = plotData->Get_MaxResiduals_Max();
-
-        auto meanResiduals_min = plotData->Get_MeanResiduals_Min();
-        auto meanResiduals_max = plotData->Get_MeanResiduals_Max();
-
-        auto rmsResiduals_min = plotData->Get_RMS_Residuals_Min();
-        auto rmsResiduals_max = plotData->Get_RMS_Residuals_Max();
-
-        // Reset zoom
-
-        if (ImGui::Button("Reset zoom"))
+        if (ImGui::Combo("Metric",
+                         &metric,
+                         CONVERGENCE_METRIC_OPTIONS,
+                         IM_ARRAYSIZE(CONVERGENCE_METRIC_OPTIONS)))
         {
-            _residualConvergencePlotsState->ResetZoom = true;
+            state.Metric = (ConvergenceMetric)metric;
+            state.ResetZoom = true;
+        }
+    }
+
+    void PlotsPanel::PrintConvergenceHistory(ConvergenceMetric metric)
+    {
+        using enum Core::TrackingMetric;
+
+        auto data = _model->GetRenderFrameData();
+
+        const bool isResidual = metric == ConvergenceMetric::RESIDUAL;
+
+        const auto& iterations = data->GetIterations().Values;
+        const auto& maxValues = data->GetConvergence(metric, MAX).Values;
+        const auto& meanValues = data->GetConvergence(metric, MEAN).Values;
+        const auto& rmsValues = data->GetConvergence(metric, RMS).Values;
+
+        _logger->AddSpace();
+        _logger->Add(isResidual ? "================ Residuals ================"
+                                : "================ Errors ================");
+        _logger->AddSpace();
+
+        for (auto i = 0u; i < iterations.size(); i++)
+        {
+            _logger->Add(std::format("Iter {:4}  |  Max {:.4e}  |  Mean {:.4e}  |  RMS {:.4e}",
+                                     (int)iterations[i],
+                                     maxValues[i],
+                                     meanValues[i],
+                                     rmsValues[i]));
         }
 
-        // Print residual metrics history button
+        _logger->AddSpace();
+        _logger->Add("========================================");
+        _logger->AddSpace();
+    }
 
-        if (ImGui::Button("Print residual history"))
+    void PlotsPanel::CreateConvergencePlot(const ConvergencePlotsState& state)
+    {
+        using enum Core::TrackingMetric;
+
+        auto data = _model->GetRenderFrameData();
+        const auto& parameters = _model->GetSimulationConfig()->Parameters;
+
+        const bool isResidual = state.Metric == ConvergenceMetric::RESIDUAL;
+        const char* metricLabel = isResidual ? "Residual" : "Error";
+        const double tolerance =
+            isResidual ? parameters.ResidualTolerance : parameters.ErrorTolerance;
+
+        const auto& iterations = data->GetIterations();
+        const auto& maxSeries = data->GetConvergence(state.Metric, MAX);
+        const auto& meanSeries = data->GetConvergence(state.Metric, MEAN);
+        const auto& rmsSeries = data->GetConvergence(state.Metric, RMS);
+
+        const auto title = std::format("{}s against iterations", metricLabel);
+
+        if (ImPlot::BeginPlot(title.c_str(), ImVec2(-1, -1)))
         {
-            _logger->AddSpace();
-            _logger->Add("================ Residuals ================");
-            _logger->AddSpace();
+            ImPlot::SetupAxes("Iterations", metricLabel);
+            PlotAxes::SetupIterationAxisTicks(iterations);
 
-            for (auto i = 0u; i < iterations.size(); i++)
+            if (state.ResetZoom)
             {
-                _logger->Add(std::format("Iter {:4}  |  Max {:.4e}  |  Mean {:.4e}  |  RMS {:.4e}",
-                                         (int)iterations[i],
-                                         maxResiduals[i],
-                                         meanResiduals[i],
-                                         rmsResiduals[i]));
-            }
+                const double yMin =
+                    std::min({maxSeries.Min, meanSeries.Min, rmsSeries.Min, tolerance});
+                const double yMax =
+                    std::max({maxSeries.Max, meanSeries.Max, rmsSeries.Max, tolerance});
 
-            _logger->AddSpace();
-            _logger->Add("========================================");
-            _logger->AddSpace();
-        }
-
-        // Create line plots
-
-        ImPlot::PushStyleVar(ImPlotStyleVar_LineWeight, 3.0f);
-
-        if (ImPlot::BeginPlot("Max residual against iterations"))
-        {
-            ImPlot::SetupAxes("Iterations", "Max residual");
-
-            if (_residualConvergencePlotsState->ResetZoom)
-            {
                 ImPlot::SetupAxisLimits(
-                    ImAxis_X1, iterations_min, iterations_max, ImPlotCond_Always);
+                    ImAxis_X1, iterations.Min, iterations.Max, ImPlotCond_Always);
                 ImPlot::SetupAxisLimits(
-                    ImAxis_Y1, maxResiduals_min, maxResiduals_max, ImPlotCond_Always);
-            }
-
-            ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            ImPlot::PlotLine(
-                "## Max Residual", iterations.data(), maxResiduals.data(), iterations.size());
-            ImPlot::EndPlot();
-        }
-
-        if (ImPlot::BeginPlot("Mean residuals against iteration"))
-        {
-            ImPlot::SetupAxes("Iterations", "Mean residual");
-
-            if (_residualConvergencePlotsState->ResetZoom)
-            {
-                ImPlot::SetupAxisLimits(
-                    ImAxis_X1, iterations_min, iterations_max, ImPlotCond_Always);
-                ImPlot::SetupAxisLimits(
-                    ImAxis_Y1, meanResiduals_min, meanResiduals_max, ImPlotCond_Always);
-            }
-
-            ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            ImPlot::PlotLine(
-                "## Mean Residual", iterations.data(), meanResiduals.data(), iterations.size());
-            ImPlot::EndPlot();
-        }
-
-        if (ImPlot::BeginPlot("RMS residuals against iteration"))
-        {
-            ImPlot::SetupAxes("Iterations", "RMS residual");
-
-            if (_residualConvergencePlotsState->ResetZoom)
-            {
-                ImPlot::SetupAxisLimits(
-                    ImAxis_X1, iterations_min, iterations_max, ImPlotCond_Always);
-                ImPlot::SetupAxisLimits(
-                    ImAxis_Y1, rmsResiduals_min, rmsResiduals_max, ImPlotCond_Always);
+                    ImAxis_Y1, yMin / LOG_AXIS_MARGIN, yMax * LOG_AXIS_MARGIN, ImPlotCond_Always);
             }
 
             ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            ImPlot::PlotLine(
-                "## RMS Residual", iterations.data(), rmsResiduals.data(), iterations.size());
+            ImPlot::SetupLegend(ImPlotLocation_NorthEast);
+
+            PlotConvergenceLine("Max", iterations, maxSeries);
+            PlotConvergenceLine("Mean", iterations, meanSeries);
+            PlotConvergenceLine("RMS", iterations, rmsSeries);
+            PlotToleranceLine(tolerance);
+
             ImPlot::EndPlot();
         }
+    }
 
-        _residualConvergencePlotsState->ResetZoom = false;
+    void PlotsPanel::PlotConvergenceLine(const char* label,
+                                         const PlotSeries& iterations,
+                                         const PlotSeries& series)
+    {
+        const ImPlotSpec lineSpec(ImPlotProp_LineWeight, 3.0f);
 
-        ImPlot::PopStyleVar();
+        ImPlot::PlotLine(label,
+                         iterations.Values.data(),
+                         series.Values.data(),
+                         (int)iterations.Values.size(),
+                         lineSpec);
+    }
+
+    void PlotsPanel::PlotToleranceLine(double tolerance)
+    {
+        const ImPlotSpec toleranceSpec(ImPlotProp_LineColor,
+                                       TOLERANCE_COLOUR,
+                                       ImPlotProp_LineWeight,
+                                       2.0f,
+                                       ImPlotProp_Flags,
+                                       ImPlotInfLinesFlags_Horizontal);
+
+        ImPlot::PlotInfLines("Tolerance", &tolerance, 1, toleranceSpec);
     }
 }

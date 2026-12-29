@@ -2,23 +2,16 @@
 
 #include <tracy/Tracy.hpp>
 
+#include "HeatTransfer/SimulationRunner/ExampleParts.h"
+
 namespace HeatTransfer::Orchestration
 {
     Application::Application() {}
 
     void Application::Run()
     {
-        HeatTransfer::Core::BoundaryConditions boundaryCondition =
-            HeatTransfer::Core::BoundaryConditions::Default();
-
-        HeatTransfer::Core::MaterialProperties materialProperties =
-            HeatTransfer::Core::MaterialProperties::Default();
-
-        HeatTransfer::Core::SimulationParameters parameters =
-            HeatTransfer::Core::SimulationParameters::Default();
-
         auto simulationConfig = std::make_shared<HeatTransfer::SimulationRunner::SimulationConfig>(
-            parameters, materialProperties, boundaryCondition);
+            HeatTransfer::SimulationRunner::ExampleParts::CreateDefaultConfig());
 
         auto simulation =
             std::make_shared<HeatTransfer::SimulationRunner::Simulation>(simulationConfig);
@@ -45,8 +38,14 @@ namespace HeatTransfer::Orchestration
 
             if (rendererModel->NeedsSimulationUpdate())
             {
-                asyncSimulation->Start(rendererModel->GetSimulationConfig());
+                asyncSimulation->Start(rendererModel->GetPendingSimulationConfig());
                 rendererModel->ClearSimulationUpdate();
+            }
+
+            if (rendererModel->NeedsSimulationCancel())
+            {
+                asyncSimulation->Cancel();
+                rendererModel->ClearSimulationCancel();
             }
 
             if (asyncSimulation->IsComplete())
@@ -56,9 +55,17 @@ namespace HeatTransfer::Orchestration
                 rendererModel = std::make_shared<HeatTransfer::Visualisation::RendererModel>(
                     result.Config, result.Output, result.DurationInSeconds);
             }
+            else if (asyncSimulation->HasIntermediateResult())
+            {
+                auto result = asyncSimulation->GetIntermediateResult();
+
+                rendererModel = std::make_shared<HeatTransfer::Visualisation::RendererModel>(
+                    result.Config, result.Output, result.DurationInSeconds);
+            }
 
             rendererModel->SetSimulationProgress(asyncSimulation->IsRunning(),
-                                                 asyncSimulation->GetCurrentIteration());
+                                                 asyncSimulation->GetCurrentIteration(),
+                                                 asyncSimulation->GetCurrentTimeStep());
 
             renderer->Render(rendererModel);
             renderer->PollEvents();

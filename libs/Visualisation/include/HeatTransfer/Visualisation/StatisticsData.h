@@ -2,6 +2,9 @@
 
 #include <memory>
 
+#include "HeatTransfer/Core/ErrorMetric.h"
+#include "HeatTransfer/Core/ResidualMetric.h"
+
 #include "HeatTransfer/SimulationRunner/SimulationOutput.h"
 
 namespace HeatTransfer::Visualisation
@@ -12,22 +15,17 @@ namespace HeatTransfer::Visualisation
         StatisticsData(std::shared_ptr<HeatTransfer::SimulationRunner::SimulationOutput> output,
                        double durationInSeconds);
 
-        double GetDurationInSeconds();
+        double GetDurationInSeconds() const;
 
-        double GetMaxTemperature();
-        double GetMinTemperature();
-        double GetMeanTemperature();
+        double GetMaxTemperature() const;
+        double GetMinTemperature() const;
+        double GetMeanTemperature() const;
 
-        int GetNumIterations();
-        double GetFinalMaxError();
-        double GetFinalMeanError();
-        double GetFinal_RMS_Error();
+        const Core::ErrorMetric& GetFinalError() const;
+        const Core::ResidualMetric& GetFinalResidual() const;
+        int GetTotalIterations() const;
 
-        double GetFinalMaxResidual();
-        double GetFinalMeanResidual();
-        double GetFinal_RMS_Residual();
-
-        bool IsConverged();
+        bool IsConverged() const;
 
     private:
         double _durationInSeconds;
@@ -36,14 +34,9 @@ namespace HeatTransfer::Visualisation
         double _minTemperature;
         double _meanTemperature;
 
-        int _numIterations;
-        double _finalMaxError;
-        double _finalMeanError;
-        double _final_RMS_Error;
-
-        double _finalMaxResidual;
-        double _finalMeanResidual;
-        double _final_RMS_Residual;
+        Core::ErrorMetric _finalError;
+        Core::ResidualMetric _finalResidual;
+        int _totalIterations;
 
         bool _isConverged;
     };

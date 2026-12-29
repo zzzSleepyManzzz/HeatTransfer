@@ -1,5 +1,9 @@
 #include "HeatTransfer/Visualisation/StatisticsData.h"
 
+#include <stdexcept>
+
+#include "HeatTransfer/Core/Tensor3dStatistics.h"
+
 namespace HeatTransfer::Visualisation
 {
     StatisticsData::StatisticsData(
@@ -7,86 +11,64 @@ namespace HeatTransfer::Visualisation
         double durationInSeconds)
         : _durationInSeconds(durationInSeconds)
     {
-        auto temperatureMatrix = output->TemperatureMatrix;
+        const auto& temperature = *output->TemperatureTensor;
+        const auto& pointMask = *output->PointMask;
+
+        _minTemperature = Core::Tensor3dStatistics::Min(temperature, pointMask);
+        _maxTemperature = Core::Tensor3dStatistics::Max(temperature, pointMask);
+        _meanTemperature = Core::Tensor3dStatistics::Mean(temperature, pointMask);
+
         const auto& errorMetrics = output->ErrorMetrics;
-
-        _minTemperature = temperatureMatrix->minCoeff();
-        _maxTemperature = temperatureMatrix->maxCoeff();
-        _meanTemperature = temperatureMatrix->mean();
-
-        auto finalError = errorMetrics.back();
-
-        _numIterations = finalError->Iteration;
-        _finalMaxError = finalError->ErrorMax;
-        _finalMeanError = finalError->ErrorMean;
-        _final_RMS_Error = finalError->ErrorRMS;
-
         const auto& residualMetrics = output->ResidualMetrics;
-        auto finalResidual = residualMetrics.back();
 
-        _finalMaxResidual = finalResidual->ResidualMax;
-        _finalMeanResidual = finalResidual->ResidualMean;
-        _final_RMS_Residual = finalResidual->ResidualRMS;
+        if (errorMetrics.empty() || residualMetrics.empty())
+        {
+            throw std::runtime_error("Simulation output has no metrics");
+        }
+
+        _finalError = *errorMetrics.back();
+        _finalResidual = *residualMetrics.back();
+        _totalIterations = (int)errorMetrics.size();
 
         _isConverged = output->IsConverged;
     }
 
-    double StatisticsData::GetDurationInSeconds()
+    double StatisticsData::GetDurationInSeconds() const
     {
         return _durationInSeconds;
     }
 
-    double StatisticsData::GetMaxTemperature()
+    double StatisticsData::GetMaxTemperature() const
     {
         return _maxTemperature;
     }
 
-    double StatisticsData::GetMinTemperature()
+    double StatisticsData::GetMinTemperature() const
     {
         return _minTemperature;
     }
 
-    double StatisticsData::GetMeanTemperature()
+    double StatisticsData::GetMeanTemperature() const
     {
         return _meanTemperature;
     }
 
-    int StatisticsData::GetNumIterations()
+    const Core::ErrorMetric& StatisticsData::GetFinalError() const
     {
-        return _numIterations;
+        return _finalError;
     }
 
-    double StatisticsData::GetFinalMaxError()
+    const Core::ResidualMetric& StatisticsData::GetFinalResidual() const
     {
-        return _finalMaxError;
+        return _finalResidual;
     }
 
-    double StatisticsData::GetFinalMeanError()
+    int StatisticsData::GetTotalIterations() const
     {
-        return _finalMeanError;
+        return _totalIterations;
     }
 
-    double StatisticsData::GetFinal_RMS_Error()
-    {
-        return _final_RMS_Error;
-    }
-
-    double StatisticsData::GetFinalMaxResidual()
-    {
-        return _finalMaxResidual;
-    }
-
-    double StatisticsData::GetFinalMeanResidual()
-    {
-        return _finalMeanResidual;
-    }
-
-    double StatisticsData::GetFinal_RMS_Residual()
-    {
-        return _final_RMS_Residual;
-    }
-
-    bool StatisticsData::IsConverged()
+    bool StatisticsData::IsConverged() const
     {
         return _isConverged;
     }

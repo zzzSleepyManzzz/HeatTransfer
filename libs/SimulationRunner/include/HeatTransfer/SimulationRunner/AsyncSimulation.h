@@ -24,12 +24,17 @@ namespace HeatTransfer::SimulationRunner
         AsyncSimulation& operator=(const AsyncSimulation&) = delete;
 
         void Start(std::shared_ptr<SimulationConfig> config);
+        void Cancel();
 
         bool IsRunning() const;
         int GetCurrentIteration() const;
+        int GetCurrentTimeStep() const;
 
         bool IsComplete();
         SimulationResult GetResult();
+
+        bool HasIntermediateResult();
+        SimulationResult GetIntermediateResult();
 
     private:
         std::shared_ptr<Simulation> _simulation;
@@ -38,6 +43,7 @@ namespace HeatTransfer::SimulationRunner
 
         std::mutex _resultMutex;
         std::optional<SimulationResult> _result;
+        std::optional<SimulationResult> _intermediateResult;
 
         std::jthread _thread; // Must be last
     };

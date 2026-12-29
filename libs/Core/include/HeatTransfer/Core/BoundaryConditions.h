@@ -1,24 +1,16 @@
 #pragma once
 
+#include <vector>
+
+#include "HeatTransfer/Core/SurfaceCondition.h"
+
 namespace HeatTransfer::Core
 {
     struct BoundaryConditions
     {
-        double TopEdge;
-        double BottomEdge;
-        double LeftEdge;
-        double RightEdge;
-        double InnerSquare;
-        double CenterPoint;
+        std::vector<int> SurfaceIds;                     // One per triangle
+        std::vector<SurfaceCondition> SurfaceConditions; // One per surface
 
-        constexpr static const BoundaryConditions Default()
-        {
-            return {.TopEdge = 450.0,
-                    .BottomEdge = 350.0,
-                    .LeftEdge = 450.0,
-                    .RightEdge = 350.0,
-                    .InnerSquare = 400.0,
-                    .CenterPoint = 250.0};
-        }
+        bool IsWellPosed() const;
     };
 }
