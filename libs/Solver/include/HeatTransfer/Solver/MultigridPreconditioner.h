@@ -15,7 +15,7 @@ namespace HeatTransfer::Solver
     public:
         explicit MultigridPreconditioner(std::shared_ptr<const Smoothers::ISmoother> smoother);
 
-        void BuildLevels(const SystemMatrix& system);
+        void BuildLevels(std::shared_ptr<const SystemMatrix> system);
         void Precondition(Core::Tensor3d& result, const Core::Tensor3d& rhs);
 
     private:
@@ -28,7 +28,7 @@ namespace HeatTransfer::Solver
 
         std::vector<Core::Tensor3d> _errorStack;
         std::vector<Core::Tensor3d> _residualStack;
-        std::vector<SystemMatrix> _systemStack;
+        std::vector<std::shared_ptr<const SystemMatrix>> _systemStack;
 
         bool CanCoarsen(const Core::Tensor3d& matrix) const;
 

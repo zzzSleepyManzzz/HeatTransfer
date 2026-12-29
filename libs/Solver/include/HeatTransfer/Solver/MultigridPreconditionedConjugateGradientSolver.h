@@ -32,8 +32,10 @@ namespace HeatTransfer::Solver
 
         void Initialise() override;
         void InitialiseConjugateGradientVariables();
+        void UpdateTemperature(double alpha);
+        void UpdateGradient(double alpha, const Core::Tensor3d& Hs);
         void PreconditionGradient();
-        Core::Tensor3d ApplyHessian(const Core::Tensor3d& matrix);
+        void UpdateSearchDirection(double beta);
 
         double Dot(const Core::Tensor3d& a, const Core::Tensor3d& b);
     };
