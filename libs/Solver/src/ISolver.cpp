@@ -280,7 +280,7 @@ namespace HeatTransfer::Solver
 
         // Preallocate for performance
         Core::Tensor3d oldTemperature(_temperatureTensor->dimensions());
-        Eigen::ArrayXd errorArray(_temperatureTensor->size());
+        Core::Tensor3d errorTensor(_temperatureTensor->dimensions());
 
         const double numPartPoints = Core::Tensor3dMapper::AsVector(*_pointMask).sum();
 
@@ -293,16 +293,13 @@ namespace HeatTransfer::Solver
 
             UpdateResidualTensor();
 
-            errorArray = Core::Tensor3dMapper::AsVector(*_temperatureTensor).array() -
-                         Core::Tensor3dMapper::AsVector(oldTemperature).array();
-            const double errorMax = errorArray.abs().maxCoeff();
-            const double errorMean = errorArray.abs().sum() / numPartPoints;
-            const double errorRMS = std::sqrt(errorArray.square().sum() / numPartPoints);
+            errorTensor = *_temperatureTensor - oldTemperature;
 
-            const auto residualArray = Core::Tensor3dMapper::AsVector(*_residualTensor).array();
-            const double residualMax = residualArray.abs().maxCoeff();
-            const double residualMean = residualArray.abs().sum() / numPartPoints;
-            const double residualRMS = std::sqrt(residualArray.square().sum() / numPartPoints);
+            const auto [errorMax, errorMean, errorRMS] =
+                ComputeMaxMeanRMS(errorTensor, numPartPoints);
+
+            const auto [residualMax, residualMean, residualRMS] =
+                ComputeMaxMeanRMS(*_residualTensor, numPartPoints);
 
             residualTracker = {residualMax, residualMean, residualRMS};
             errorTracker = {errorMax, errorMean, errorRMS};
@@ -335,5 +332,20 @@ namespace HeatTransfer::Solver
         R = R.cwiseAbs();
 
         _residualTensor = residual;
+    }
+
+    std::array<double, 3> ISolver::ComputeMaxMeanRMS(const Core::Tensor3d& matrix,
+                                                     double numPartPoints)
+    {
+        const auto M = Core::Tensor3dMapper::AsVector(matrix);
+
+        const double maxValue = M.cwiseAbs().maxCoeff();
+        const double total = M.cwiseAbs().sum();
+        const double squaredTotal = M.squaredNorm();
+
+        double mean = total / numPartPoints;
+        double rms = std::sqrt(squaredTotal / numPartPoints);
+
+        return {maxValue, mean, rms};
     }
 }

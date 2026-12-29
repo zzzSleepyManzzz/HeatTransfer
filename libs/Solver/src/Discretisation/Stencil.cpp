@@ -21,7 +21,6 @@ namespace HeatTransfer::Solver
         const auto& fixedTemperatureMask = system.GetFixedTemperatureMask();
 
         auto R = Core::Tensor3d(matrix.dimensions());
-        R.setZero();
 
 #pragma omp parallel for collapse(2) schedule(guided)
         for (Eigen::Index k = 0; k < layers; k++)
@@ -31,7 +30,10 @@ namespace HeatTransfer::Solver
                 for (Eigen::Index i = 0; i < rows; i++)
                 {
                     if (fixedTemperatureMask(i, j, k))
+                    {
+                        R(i, j, k) = 0.0;
                         continue;
+                    }
 
                     R(i, j, k) = LocalResidual(matrix, rhs, system, i, j, k);
                 }
@@ -48,13 +50,58 @@ namespace HeatTransfer::Solver
                                   Eigen::Index j,
                                   Eigen::Index k)
     {
-        // r = b - (diagonal * x - sum of neighbours) / 6 for a single point
+        // r = b - H * x
+        // r = b - local product
+
+        return rhs(i, j, k) - LocalProduct(matrix, system, i, j, k);
+    }
+
+    Core::Tensor3d Stencil::ComputeProduct(const Core::Tensor3d& matrix, const SystemMatrix& system)
+    {
+        ZoneScoped;
+
+        const Eigen::Index rows = matrix.dimension(0);
+        const Eigen::Index cols = matrix.dimension(1);
+        const Eigen::Index layers = matrix.dimension(2);
+
+        const auto& fixedTemperatureMask = system.GetFixedTemperatureMask();
+
+        auto Hx = Core::Tensor3d(matrix.dimensions());
+
+#pragma omp parallel for collapse(2) schedule(guided)
+        for (Eigen::Index k = 0; k < layers; k++)
+        {
+            for (Eigen::Index j = 0; j < cols; j++)
+            {
+                for (Eigen::Index i = 0; i < rows; i++)
+                {
+                    if (fixedTemperatureMask(i, j, k))
+                    {
+                        Hx(i, j, k) = 0.0;
+                        continue;
+                    }
+
+                    Hx(i, j, k) = LocalProduct(matrix, system, i, j, k);
+                }
+            }
+        }
+
+        return Hx;
+    }
+
+    double Stencil::LocalProduct(const Core::Tensor3d& matrix,
+                                 const SystemMatrix& system,
+                                 Eigen::Index i,
+                                 Eigen::Index j,
+                                 Eigen::Index k)
+    {
+        // H * x = (diagonal * x - sum of neighbours) / 6
 
         const auto& T = matrix;
         const auto& D = system.GetDiagonal();
         const auto& G = system.GetNeighbourCoefficients();
 
-        return rhs(i, j, k) - (D(i, j, k) * T(i, j, k) - SumNeighbours(T, G, i, j, k)) / SCALE;
+        return (D(i, j, k) * T(i, j, k) - SumNeighbours(T, G, i, j, k)) / SCALE;
     }
 
     double Stencil::LocalSolve(const Core::Tensor3d& matrix,
@@ -222,6 +269,13 @@ namespace HeatTransfer::Solver
         auto M = Core::Tensor3dMapper::AsVector(matrix);
         const auto F = Core::Tensor3dMapper::AsVector(fixedTemperatureMask);
 
-        M.array() = F.array().select(0.0, M.array());
+#pragma omp parallel for schedule(guided)
+        for (Eigen::Index n = 0; n < M.size(); n++)
+        {
+            if (F[n])
+            {
+                M[n] = 0.0;
+            }
+        }
     }
 }

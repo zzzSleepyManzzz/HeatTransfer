@@ -131,6 +131,18 @@ namespace HeatTransfer::Solver
             return prolongated;
         }
 
+        void Add(Core::Tensor3d& matrix, const Core::Tensor3d& other)
+        {
+            auto M = Core::Tensor3dMapper::AsVector(matrix);
+            const auto O = Core::Tensor3dMapper::AsVector(other);
+
+#pragma omp parallel for schedule(guided)
+            for (Eigen::Index n = 0; n < M.size(); n++)
+            {
+                M[n] += O[n];
+            }
+        }
+
         Core::Tensor3d CoarsenFixedTemperatureMask(const Core::Tensor3d& mask)
         {
             // A coarse point is fixed if any fine point it restricts from is fixed. Faces that are
@@ -219,7 +231,7 @@ namespace HeatTransfer::Solver
             return mask;
         }
 
-        SystemMatrix CoarsenSystem(const SystemMatrix& fine)
+        std::shared_ptr<SystemMatrix> CoarsenSystem(const SystemMatrix& fine)
         {
             // Restricted like the residual, so it is also multiplied by 2^2 = 4
             const Core::Tensor3d surfaceConductance = Restrict(fine.GetSurfaceConductance()) * 4.0;
@@ -233,10 +245,10 @@ namespace HeatTransfer::Solver
             auto coarseSolidMask =
                 CoarsenSolidMask(fine.GetSolidMask(), coarseFixedTemperatureMask.dimensions());
 
-            return SystemMatrix(coarseFixedTemperatureMask,
-                                coarseSolidMask,
-                                surfaceConductance,
-                                inverseFourierNumber);
+            return std::make_shared<SystemMatrix>(coarseFixedTemperatureMask,
+                                                  coarseSolidMask,
+                                                  surfaceConductance,
+                                                  inverseFourierNumber);
         }
     }
 
@@ -254,19 +266,19 @@ namespace HeatTransfer::Solver
                coarse[2] >= MIN_COARSE_SIZE;
     }
 
-    void MultigridPreconditioner::BuildLevels(const SystemMatrix& system)
+    void MultigridPreconditioner::BuildLevels(std::shared_ptr<const SystemMatrix> system)
     {
         ZoneScoped;
 
         _errorStack = {Core::Tensor3d()};
         _residualStack = {Core::Tensor3d()};
-        _systemStack = {system};
+        _systemStack = {std::move(system)};
 
-        while (CanCoarsen(_systemStack.back().GetFixedTemperatureMask()))
+        while (CanCoarsen(_systemStack.back()->GetFixedTemperatureMask()))
         {
-            _systemStack.push_back(CoarsenSystem(_systemStack.back()));
+            _systemStack.push_back(CoarsenSystem(*_systemStack.back()));
 
-            const auto dimensions = _systemStack.back().GetFixedTemperatureMask().dimensions();
+            const auto dimensions = _systemStack.back()->GetFixedTemperatureMask().dimensions();
 
             _errorStack.emplace_back(dimensions);
             _errorStack.back().setZero();
@@ -307,14 +319,14 @@ namespace HeatTransfer::Solver
 
             for (auto s = 0; s < PRE_SMOOTHING_SWEEPS; s++)
                 _smoother->Smooth(
-                    E, levelRhs(i), _systemStack[i], Smoothers::SweepDirection::FORWARD);
+                    E, levelRhs(i), *_systemStack[i], Smoothers::SweepDirection::FORWARD);
 
             auto& R = _residualStack[i + 1];
 
             // The equations are scaled by dx^2 / 6 (per unit volume), and the coarse grid spacing
             // is 2 * dx, so the restricted residual is multiplied by 2^2 = 4
-            R = Restrict(Stencil::ComputeResidual(E, levelRhs(i), _systemStack[i])) * 4.0;
-            Stencil::ZeroFixedCells(R, _systemStack[i + 1].GetFixedTemperatureMask());
+            R = Restrict(Stencil::ComputeResidual(E, levelRhs(i), *_systemStack[i])) * 4.0;
+            Stencil::ZeroFixedCells(R, _systemStack[i + 1]->GetFixedTemperatureMask());
 
             _errorStack[i + 1].setZero();
         }
@@ -325,8 +337,8 @@ namespace HeatTransfer::Solver
             SolveCoarsest();
         else
         {
-            _smoother->Smooth(matrix, rhs, _systemStack[0], Smoothers::SweepDirection::FORWARD);
-            _smoother->Smooth(matrix, rhs, _systemStack[0], Smoothers::SweepDirection::BACKWARD);
+            _smoother->Smooth(matrix, rhs, *_systemStack[0], Smoothers::SweepDirection::FORWARD);
+            _smoother->Smooth(matrix, rhs, *_systemStack[0], Smoothers::SweepDirection::BACKWARD);
         }
 
         // Up V-Cycle
@@ -336,14 +348,14 @@ namespace HeatTransfer::Solver
             auto& E = levelMatrix(i - 1);
 
             Core::Tensor3d correction = Prolongate(_errorStack[i], E.dimensions());
-            Stencil::ZeroFixedCells(correction, _systemStack[i - 1].GetFixedTemperatureMask());
+            Stencil::ZeroFixedCells(correction, _systemStack[i - 1]->GetFixedTemperatureMask());
 
-            Core::Tensor3dMapper::AsVector(E) += Core::Tensor3dMapper::AsVector(correction);
+            Add(E, correction);
 
             // Post-smoothing sweeps backward so that it is the transpose of pre-smoothing
             for (auto s = 0; s < POST_SMOOTHING_SWEEPS; s++)
                 _smoother->Smooth(
-                    E, levelRhs(i - 1), _systemStack[i - 1], Smoothers::SweepDirection::BACKWARD);
+                    E, levelRhs(i - 1), *_systemStack[i - 1], Smoothers::SweepDirection::BACKWARD);
         }
     }
 
@@ -351,7 +363,7 @@ namespace HeatTransfer::Solver
     {
         auto& E = _errorStack.back();
         const auto& R = _residualStack.back();
-        const auto& system = _systemStack.back();
+        const auto& system = *_systemStack.back();
 
         // Solving H * E = R, where H is the Hessian of f(E) = 0.5 * E^T H E - R^T E
         // The Hessian must remain symmetric positive definite (SPD) for the conjugate gradient
