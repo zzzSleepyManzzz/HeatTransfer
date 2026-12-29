@@ -5,6 +5,7 @@
 #include <format>
 
 #include <imgui_stdlib.h>
+#include <nfd.hpp>
 
 #include "HeatTransfer/SimulationRunner/ExampleParts.h"
 #include "HeatTransfer/SimulationRunner/PartImporter.h"
@@ -182,13 +183,60 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddImportPartInputs()
     {
-        ImGui::InputText("STL file path", &_setupState->PartPath);
+        if (AddPathInputWithBrowseButton("STL file path", _setupState->PartPath))
+        {
+            BrowseForPart();
+        }
 
         ImGui::Combo("Units", &_setupState->PartUnits, UNIT_OPTIONS, IM_ARRAYSIZE(UNIT_OPTIONS));
 
         if (ImGui::InputInt("Cells along the longest side", &_setupState->CellsAlongLongestSide))
         {
             _setupState->CellsAlongLongestSide = std::max(3, _setupState->CellsAlongLongestSide);
+        }
+    }
+
+    bool SidePanel::AddPathInputWithBrowseButton(const char* label, std::string& path)
+    {
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float browseButtonWidth =
+            ImGui::CalcTextSize("Browse...").x + style.FramePadding.x * 2.0f;
+
+        ImGui::PushID(label);
+
+        ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - browseButtonWidth -
+                                style.ItemInnerSpacing.x);
+        ImGui::InputText("##Path", &path);
+
+        ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+        const bool isPressed = ImGui::Button("Browse...");
+
+        ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+        ImGui::TextUnformatted(label);
+
+        ImGui::PopID();
+
+        return isPressed;
+    }
+
+    void SidePanel::BrowseForPart()
+    {
+        NFD::Guard guard;
+        NFD::UniquePath path;
+        const nfdfilteritem_t filter = {"STL files", "stl"};
+
+        const std::filesystem::path folder =
+            std::filesystem::path(_setupState->PartPath).parent_path();
+        const nfdresult_t result = NFD::OpenDialog(
+            path, &filter, 1, std::filesystem::is_directory(folder) ? folder.c_str() : nullptr);
+
+        if (result == NFD_OKAY)
+        {
+            _setupState->PartPath = path.get();
+        }
+        else if (result == NFD_ERROR)
+        {
+            _setupState->PartError = NFD::GetError();
         }
     }
 
@@ -594,11 +642,39 @@ namespace HeatTransfer::Visualisation
 
     void SidePanel::AddExportPathInput()
     {
-        ImGui::InputText("VTK file path", &_setupState->ExportPath);
+        if (AddPathInputWithBrowseButton("VTK file path", _setupState->ExportPath))
+        {
+            BrowseForExportPath();
+        }
 
         if (!_setupState->ExportError.empty())
         {
             ImGui::TextColored(ERROR_COLOUR, "%s", _setupState->ExportError.c_str());
+        }
+    }
+
+    void SidePanel::BrowseForExportPath()
+    {
+        NFD::Guard guard;
+        NFD::UniquePath path;
+        const nfdfilteritem_t filter = {"VTK files", "vtk"};
+
+        const std::filesystem::path exportPath(_setupState->ExportPath);
+        const std::filesystem::path folder = exportPath.parent_path();
+        const nfdresult_t result =
+            NFD::SaveDialog(path,
+                            &filter,
+                            1,
+                            std::filesystem::is_directory(folder) ? folder.c_str() : nullptr,
+                            exportPath.filename().c_str());
+
+        if (result == NFD_OKAY)
+        {
+            _setupState->ExportPath = path.get();
+        }
+        else if (result == NFD_ERROR)
+        {
+            _setupState->ExportError = NFD::GetError();
         }
     }
 

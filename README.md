@@ -52,7 +52,7 @@ The iteration count stays almost constant as the grid grows, so the time grows l
 
 ## Building
 
-Requirements: a C++23 compiler (GCC or Clang), CMake 3.20 or later, Conan 2 and Ninja.
+Requirements: a C++23 compiler (GCC or Clang), CMake 3.20 or later, Conan 2 and Ninja. On Linux, the file dialog also needs the D-Bus development files (`libdbus-1-dev` on Ubuntu) and xdg-desktop-portal.
 
 ```bash
 conan install . --profile=./conan_profile --output-folder=build --build=missing -s build_type=Release
@@ -101,4 +101,4 @@ Unit and integration tests use Catch2. GitHub Actions checks formatting with cla
 
 MIT, see [LICENSE](LICENSE).
 
-Third-party libraries: Eigen, libigl, GLFW, glad, Dear ImGui, ImPlot, ImPlot3D, Tracy and Catch2. The Noto Sans fonts are under the [SIL Open Font License 1.1](assets/fonts/OFL.txt). Both example parts were made for this project.
+Third-party libraries: Eigen, libigl, GLFW, glad, Dear ImGui, ImPlot, ImPlot3D, nativefiledialog-extended, Tracy and Catch2. The Noto Sans fonts are under the [SIL Open Font License 1.1](assets/fonts/OFL.txt). Both example parts were made for this project.
