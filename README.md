@@ -22,24 +22,24 @@ A C++23 desktop app for steady-state and transient 3D heat conduction in STL par
 
 ## Performance
 
-Test problem: a 40 mm cube with 200³ grid points (8 million), held at 350 K on one face and 250 K on the opposite face, with the other faces insulated. Each solver runs until the largest residual is below 10⁻³. Times include voxelising and setup (5.6 s on one thread). Measured on an Intel Core Ultra 7 255H with GCC 15.2 and `-O3`.
+Test problem: a 40 mm cube with 200³ grid points (8 million), held at 350 K on one face and 250 K on the opposite face, with the other faces insulated. Each solver runs until the largest residual is below 10⁻³. Times include voxelising and setup (4.2 s on one thread). Measured on an Intel Core Ultra 7 255H with GCC 15.2 and `-O3`.
 
 | Solver (one thread) | Iterations | Time | Relative time |
 | --- | ---: | ---: | ---: |
-| MG-PCG | 8 | 12.3 s | 1× |
-| SOR (best ω = 1.981) | 680 | 63.9 s | 5.2× |
-| Gauss–Seidel | 33,360 | 2,888 s (48 min) | 235× |
+| MG-PCG | 8 | 10.8 s | 1× |
+| SOR (best ω = 1.981) | 680 | 63.9 s | 5.9× |
+| Gauss–Seidel | 33,360 | 2,888 s (48 min) | 267× |
 
 The iteration count stays almost constant as the grid grows, so the time grows linearly with the number of points (all threads):
 
 | Grid points | Iterations | Time |
 | --- | ---: | ---: |
-| 50³ (125 thousand) | 7 | 0.26 s |
-| 100³ (1 million) | 8 | 0.97 s |
-| 150³ (3.4 million) | 8 | 2.45 s |
-| 200³ (8 million) | 8 | 7.2 s |
-| 250³ (15.6 million) | 8 | 13.0 s |
-| 300³ (27 million) | 8 | 24.4 s |
+| 50³ (125 thousand) | 7 | 0.25 s |
+| 100³ (1 million) | 8 | 0.77 s |
+| 150³ (3.4 million) | 8 | 2.02 s |
+| 200³ (8 million) | 8 | 4.65 s |
+| 250³ (15.6 million) | 8 | 8.8 s |
+| 300³ (27 million) | 8 | 15.3 s |
 
 ## How it works
 
