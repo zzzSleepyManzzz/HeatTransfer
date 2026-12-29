@@ -1,17 +1,26 @@
 #pragma once
 
+#include "HeatTransfer/Core/Smoother.h"
+#include "HeatTransfer/Core/TrackingMetric.h"
+
 namespace HeatTransfer::Core
 {
     struct SimulationParameters
     {
-        int rows;
-        int columns;
-        int expansion;
-        int numExpansions;
-        double initialTolerance;
-        double expandedTolerance;
-        double relaxationFactor;
-        int maxInitialIterations;
-        int maxExpandedIterations;
+        int Rows;
+        int Columns;
+        int Layers;
+        double ResidualTolerance;
+        double ErrorTolerance;
+        double RelaxationFactor;
+        int MaxIterations;
+        TrackingMetric ResidualTrackingMetric;
+        TrackingMetric ErrorTrackingMetric;
+        Core::Smoother Smoother = Core::Smoother::RED_BLACK_SOR;
+        double GridSpacing;
+        double TimeStep;
+        int NumberOfTimeSteps;
+
+        static SimulationParameters Default();
     };
 }
