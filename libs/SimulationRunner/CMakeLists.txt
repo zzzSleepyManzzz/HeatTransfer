@@ -21,6 +21,7 @@ target_link_libraries(SimulationRunner
     PRIVATE IO
     PRIVATE Solver
     PRIVATE Tracy::TracyClient
+    PRIVATE CompilerWarnings
 )
 
 target_compile_definitions(SimulationRunner

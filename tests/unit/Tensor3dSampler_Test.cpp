@@ -19,7 +19,7 @@ namespace HeatTransfer::Tests
             {
                 for (Eigen::Index i = 0; i < 10; i++)
                 {
-                    linear(i, j, k) = 300.0 + 2.0 * i - 3.0 * j + 5.0 * k;
+                    linear(i, j, k) = 300.0 + 2.0 * (double)i - 3.0 * (double)j + 5.0 * (double)k;
                 }
             }
         }

@@ -55,6 +55,13 @@ target_sources(Visualisation PRIVATE
     "${IMGUI_STDLIB}/imgui_stdlib.cpp"
 )
 
+set_source_files_properties(
+    ${implot3d_SOURCE_DIR}/implot3d.cpp
+    ${implot3d_SOURCE_DIR}/implot3d_items.cpp
+    ${implot3d_SOURCE_DIR}/implot3d_meshes.cpp
+    PROPERTIES COMPILE_OPTIONS "-w"
+)
+
 target_include_directories(Visualisation
     PUBLIC include
     PUBLIC "${IMGUI_BINDINGS}"
@@ -75,6 +82,7 @@ target_link_libraries(Visualisation
 
     PRIVATE nfd::nfd
     PRIVATE Tracy::TracyClient
+    PRIVATE CompilerWarnings
 )
 
 target_compile_definitions(Visualisation

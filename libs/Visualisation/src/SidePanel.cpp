@@ -311,7 +311,7 @@ namespace HeatTransfer::Visualisation
                 _setupState->PartError = std::format(
                     "The grid would have {:.1f} million points, over the limit of {} million. Use "
                     "fewer cells along the longest side",
-                    points / 1e6,
+                    (double)points / 1e6,
                     MAX_GRID_POINTS / 1'000'000);
 
                 return false;

@@ -273,7 +273,7 @@ namespace HeatTransfer::Visualisation
         auto plotWindowWidth = ImGui::GetWindowSize().x;
 
         if (ImPlot3D::BeginPlot("## Volume",
-                                ImVec2(plotWindowWidth * 0.93, -1),
+                                ImVec2(plotWindowWidth * 0.93f, -1),
                                 ImPlot3DFlags_NoPan | ImPlot3DFlags_NoZoom | ImPlot3DFlags_NoClip))
         {
             PlotAxes::SetupVolumeAxes(

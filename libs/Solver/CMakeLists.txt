@@ -17,6 +17,10 @@ add_library(Solver
     src/Smoothers/SmootherFactory.cpp
 )
 
+set_source_files_properties(src/Discretisation/Voxeliser.cpp
+    PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>"
+)
+
 target_include_directories(Solver
     PUBLIC include
 )
@@ -28,6 +32,7 @@ target_link_libraries(Solver
     PRIVATE igl::core
 
     PRIVATE Tracy::TracyClient
+    PRIVATE CompilerWarnings
 )
 
 add_library(HeatTransfer::Solver ALIAS Solver)

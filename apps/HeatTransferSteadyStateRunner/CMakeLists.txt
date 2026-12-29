@@ -4,4 +4,5 @@ add_executable(HeatTransferSteadyStateRunner
 
 target_link_libraries(HeatTransferSteadyStateRunner
     PRIVATE Orchestration
+    PRIVATE CompilerWarnings
 )
