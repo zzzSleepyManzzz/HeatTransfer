@@ -32,6 +32,20 @@ namespace HeatTransfer::Tests
                 .SurfaceConditions = {left, right, otherSides}};
     }
 
+    std::shared_ptr<Solver::MultigridPreconditionedConjugateGradientSolver>
+    TestBox::BuildSolver(const Core::SimulationParameters& parameters,
+                         const Core::MaterialProperties& materialProperties,
+                         const Core::BoundaryConditions& boundaryConditions,
+                         const std::optional<Core::InitialConditions>& initialConditions)
+    {
+        return std::make_shared<Solver::MultigridPreconditionedConjugateGradientSolver>(
+            parameters,
+            materialProperties,
+            boundaryConditions,
+            initialConditions,
+            BuildTriangles(parameters));
+    }
+
     Core::Tensor3d
     TestBox::BuildTemperatureAlongLength(const Core::SimulationParameters& parameters,
                                          const std::function<double(double)>& temperatureAt)
