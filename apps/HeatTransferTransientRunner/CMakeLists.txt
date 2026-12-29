@@ -4,4 +4,5 @@ add_executable(HeatTransferTransientRunner
 
 target_link_libraries(HeatTransferTransientRunner
     PRIVATE Orchestration
+    PRIVATE CompilerWarnings
 )

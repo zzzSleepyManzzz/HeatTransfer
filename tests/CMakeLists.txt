@@ -23,6 +23,7 @@ target_link_libraries(unit_tests
     HeatTransfer::IO
     HeatTransfer::Solver
     HeatTransfer::SimulationRunner
+    CompilerWarnings
 )
 
 # Integration tests
@@ -45,6 +46,7 @@ target_link_libraries(integration_tests
     HeatTransfer::Core
     HeatTransfer::Solver
     HeatTransfer::SimulationRunner
+    CompilerWarnings
 )
 
 add_test(NAME UnitTests COMMAND unit_tests)
