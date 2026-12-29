@@ -1,8 +1,6 @@
 #include <catch2/catch_all.hpp>
 #include <cmath>
 #include <iostream>
-#include <memory>
-#include <optional>
 
 #include "HeatTransfer/Core/BoundaryConditions.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
@@ -44,13 +42,7 @@ namespace HeatTransfer::Tests
                                                                .Smoother = smoother,
                                                                .GridSpacing = 0.01};
 
-        auto solver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                std::nullopt,
-                TestBox::BuildTriangles(parameters));
+        auto solver = TestBox::BuildSolver(parameters, materialProperties, boundaryConditions);
 
         solver->ComputeSteadyStateSimulation();
 
@@ -104,13 +96,7 @@ namespace HeatTransfer::Tests
                                                                .Smoother = smoother,
                                                                .GridSpacing = 0.01};
 
-        auto solver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                std::nullopt,
-                TestBox::BuildTriangles(parameters));
+        auto solver = TestBox::BuildSolver(parameters, materialProperties, boundaryConditions);
 
         solver->ComputeSteadyStateSimulation();
 

@@ -1,6 +1,4 @@
 #include <catch2/catch_all.hpp>
-#include <memory>
-#include <optional>
 #include <stop_token>
 #include <vector>
 
@@ -41,13 +39,8 @@ namespace HeatTransfer::Tests
                                                                .TimeStep = 100.0,
                                                                .NumberOfTimeSteps = 5};
 
-        auto solver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                initialConditions,
-                TestBox::BuildTriangles(parameters));
+        auto solver = TestBox::BuildSolver(
+            parameters, materialProperties, boundaryConditions, initialConditions);
 
         solver->ComputeTransientSimulation();
 
@@ -115,13 +108,8 @@ namespace HeatTransfer::Tests
                                                                .TimeStep = 100.0,
                                                                .NumberOfTimeSteps = 5};
 
-        auto solver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                initialConditions,
-                TestBox::BuildTriangles(parameters));
+        auto solver = TestBox::BuildSolver(
+            parameters, materialProperties, boundaryConditions, initialConditions);
 
         std::vector<int> timeSteps;
 
@@ -179,13 +167,8 @@ namespace HeatTransfer::Tests
                                                                .TimeStep = 100.0,
                                                                .NumberOfTimeSteps = 5};
 
-        auto solver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                initialConditions,
-                TestBox::BuildTriangles(parameters));
+        auto solver = TestBox::BuildSolver(
+            parameters, materialProperties, boundaryConditions, initialConditions);
 
         solver->ComputeTransientSimulation();
 
@@ -221,20 +204,10 @@ namespace HeatTransfer::Tests
                                                                .NumberOfTimeSteps = 1};
 
         auto steadyStateSolver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                std::nullopt,
-                TestBox::BuildTriangles(parameters));
+            TestBox::BuildSolver(parameters, materialProperties, boundaryConditions);
 
-        auto transientSolver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                initialConditions,
-                TestBox::BuildTriangles(parameters));
+        auto transientSolver = TestBox::BuildSolver(
+            parameters, materialProperties, boundaryConditions, initialConditions);
 
         steadyStateSolver->ComputeSteadyStateSimulation();
         transientSolver->ComputeTransientSimulation();

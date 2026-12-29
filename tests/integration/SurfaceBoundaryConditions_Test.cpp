@@ -1,14 +1,9 @@
 #include <catch2/catch_all.hpp>
 
-#include <memory>
-#include <optional>
-#include <vector>
-
 #include "HeatTransfer/Core/BoundaryConditions.h"
 #include "HeatTransfer/Core/MaterialProperties.h"
 #include "HeatTransfer/Core/SimulationParameters.h"
 #include "HeatTransfer/Core/Tensor3dMapper.h"
-#include "HeatTransfer/Core/Triangle.h"
 
 #include "HeatTransfer/Solver/MultigridPreconditionedConjugateGradientSolver.h"
 
@@ -19,23 +14,8 @@ namespace HeatTransfer::Tests
     TEST_CASE("Cube with a fixed temperature on the left and a heat flux on the right")
     {
         using HeatTransfer::Core::SurfaceCondition;
-        using HeatTransfer::Core::Triangle;
-        using HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver;
 
-        // 1 m cube, two triangles per side
-        const std::vector<Triangle> cube = {{{{{0, 0, 0}, {0, 0, 1}, {0, 1, 1}}}}, // Left
-                                            {{{{0, 0, 0}, {0, 1, 1}, {0, 1, 0}}}},
-                                            {{{{1, 0, 0}, {1, 1, 0}, {1, 1, 1}}}}, // Right
-                                            {{{{1, 0, 0}, {1, 1, 1}, {1, 0, 1}}}},
-                                            {{{{0, 0, 0}, {1, 0, 0}, {1, 0, 1}}}}, // Other sides
-                                            {{{{0, 0, 0}, {1, 0, 1}, {0, 0, 1}}}},
-                                            {{{{0, 1, 0}, {0, 1, 1}, {1, 1, 1}}}},
-                                            {{{{0, 1, 0}, {1, 1, 1}, {1, 1, 0}}}},
-                                            {{{{0, 0, 0}, {0, 1, 0}, {1, 1, 0}}}},
-                                            {{{{0, 0, 0}, {1, 1, 0}, {1, 0, 0}}}},
-                                            {{{{0, 0, 1}, {1, 0, 1}, {1, 1, 1}}}},
-                                            {{{{0, 0, 1}, {1, 1, 1}, {0, 1, 1}}}}};
-
+        // 1 m cube
         auto parameters = HeatTransfer::Core::SimulationParameters::Default();
         parameters.Rows = 21;
         parameters.Columns = 21;
@@ -44,18 +24,16 @@ namespace HeatTransfer::Tests
 
         HeatTransfer::Core::MaterialProperties materialProperties = {.ThermalConductivity = 10.0};
 
-        HeatTransfer::Core::BoundaryConditions boundaryConditions = {
-            .SurfaceIds = {0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2},
-            .SurfaceConditions = {SurfaceCondition::FixedTemperature(300),
-                                  SurfaceCondition::HeatFluxIn(1000),
-                                  SurfaceCondition::Insulated()}};
+        HeatTransfer::Core::BoundaryConditions boundaryConditions =
+            TestBox::BuildBoundaryConditions(SurfaceCondition::FixedTemperature(300),
+                                             SurfaceCondition::HeatFluxIn(1000),
+                                             SurfaceCondition::Insulated());
 
-        MultigridPreconditionedConjugateGradientSolver solver(
-            parameters, materialProperties, boundaryConditions, std::nullopt, cube);
+        auto solver = TestBox::BuildSolver(parameters, materialProperties, boundaryConditions);
 
-        solver.ComputeSteadyStateSimulation();
+        solver->ComputeSteadyStateSimulation();
 
-        const auto& temperature = *solver.GetTemperatureTensor();
+        const auto& temperature = *solver->GetTemperatureTensor();
 
         // T(x) = 300 + q * x / k = 300 + 1000 * x / 10
         REQUIRE(temperature(10, 0, 10) == Catch::Approx(300.0).margin(0.5));
@@ -83,13 +61,7 @@ namespace HeatTransfer::Tests
                                                                .MaxIterations = 1000,
                                                                .GridSpacing = 0.01};
 
-        auto solver =
-            std::make_shared<HeatTransfer::Solver::MultigridPreconditionedConjugateGradientSolver>(
-                parameters,
-                materialProperties,
-                boundaryConditions,
-                std::nullopt,
-                TestBox::BuildTriangles(parameters));
+        auto solver = TestBox::BuildSolver(parameters, materialProperties, boundaryConditions);
 
         solver->ComputeSteadyStateSimulation();
 
