@@ -101,4 +101,4 @@ Unit and integration tests use Catch2. GitHub Actions checks formatting with cla
 
 MIT, see [LICENSE](LICENSE).
 
-Third-party libraries: Eigen, libigl, GLFW, glad, Dear ImGui, ImPlot, ImPlot3D, nativefiledialog-extended, Tracy and Catch2. The Noto Sans fonts are under the [SIL Open Font License 1.1](assets/fonts/OFL.txt). Both example parts were made for this project.
+Third-party libraries: Eigen, libigl, GLFW, glad, Dear ImGui, ImPlot, ImPlot3D, nativefiledialog-extended, Tracy and Catch2. The Noto Sans fonts are under the [SIL Open Font License 1.1](assets/fonts/OFL.txt). All four example parts were made for this project.
