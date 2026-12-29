@@ -24,6 +24,15 @@ namespace HeatTransfer::Solver
                                     Eigen::Index j,
                                     Eigen::Index k);
 
+        static Core::Tensor3d ComputeProduct(const Core::Tensor3d& matrix,
+                                             const SystemMatrix& system);
+
+        static double LocalProduct(const Core::Tensor3d& matrix,
+                                   const SystemMatrix& system,
+                                   Eigen::Index i,
+                                   Eigen::Index j,
+                                   Eigen::Index k);
+
         static double LocalSolve(const Core::Tensor3d& matrix,
                                  const Core::Tensor3d& rhs,
                                  const SystemMatrix& system,

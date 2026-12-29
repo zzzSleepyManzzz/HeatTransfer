@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <format>
@@ -91,6 +92,9 @@ namespace HeatTransfer::Solver
         void IterateTemperature(std::stop_token stopToken);
 
         void UpdateResidualTensor();
+
+        static std::array<double, 3> ComputeMaxMeanRMS(const Core::Tensor3d& matrix,
+                                                       double numPartPoints);
 
         virtual void Initialise() = 0;
         virtual void Iterate() = 0;
