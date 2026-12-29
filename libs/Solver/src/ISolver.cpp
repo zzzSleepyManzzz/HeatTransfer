@@ -1,39 +1,155 @@
 #include "HeatTransfer/Solver/ISolver.h"
 
+#include <algorithm>
+#include <stdexcept>
+
 #include <tracy/Tracy.hpp>
+
+#include "HeatTransfer/Core/Tensor3dMapper.h"
+#include "HeatTransfer/Core/Tensor3dSampler.h"
+#include "HeatTransfer/Core/Tensor3dStatistics.h"
+
+#include "HeatTransfer/Solver/Discretisation/DiscreteProblem.h"
+#include "HeatTransfer/Solver/Discretisation/Stencil.h"
+#include "HeatTransfer/Solver/Discretisation/Voxeliser.h"
 
 namespace HeatTransfer::Solver
 {
     ISolver::ISolver(const Core::SimulationParameters& parameters,
                      const Core::MaterialProperties& materialProperties,
-                     const Core::BoundaryConditions& boundaryCondition)
+                     const Core::BoundaryConditions& boundaryConditions,
+                     const std::optional<Core::InitialConditions>& initialConditions,
+                     const std::vector<Core::Triangle>& partGeometry)
         : _parameters(parameters)
         , _materialProperties(materialProperties)
-        , _boundaryCondition(boundaryCondition)
+        , _boundaryConditions(boundaryConditions)
+        , _initialConditions(initialConditions)
+        , _partGeometry(partGeometry)
+        , _snapshotStride(Core::Tensor3dSampler::ComputeStride(
+              (Eigen::Index)parameters.Rows * parameters.Columns * parameters.Layers,
+              SNAPSHOT_POINTS))
     {
     }
 
-    void ISolver::ComputeSimulation(std::stop_token stopToken)
+    void ISolver::ComputeSteadyStateSimulation(std::stop_token stopToken)
     {
         ZoneScoped;
 
-        int rows = _parameters.Rows;
-        int columns = _parameters.Columns;
+        const int rows = _parameters.Rows;
+        const int columns = _parameters.Columns;
+        const int layers = _parameters.Layers;
 
-        _temperatureMatrix = std::make_shared<Eigen::MatrixXd>(rows, columns);
-        _temperatureMatrix->setZero();
+        _temperatureTensor = std::make_shared<Core::Tensor3d>(rows, columns, layers);
+        _temperatureTensor->setZero();
 
-        _residualMatrix = std::make_shared<Eigen::MatrixXd>(rows, columns);
-        _residualMatrix->setZero();
+        _residualTensor = std::make_shared<Core::Tensor3d>(rows, columns, layers);
+        _residualTensor->setZero();
 
-        ApplyBoundaryConditions();
+        _solidMask = std::make_shared<Core::Tensor3d>(BuildSolidMask());
+        _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
 
-        _insulated = BuildInsulatedMask();
-        _heating = BuildHeating();
+        const auto problem = std::make_shared<DiscreteProblem>(
+            _parameters, _materialProperties, _boundaryConditions, *_solidMask, _partGeometry);
+
+        problem->ApplyFixedTemperatures(*_temperatureTensor);
+
+        _system = std::make_shared<SystemMatrix>(
+            problem->GetFixedTemperatureMask(), *_solidMask, problem->GetSurfaceConductance());
+        _rhs = problem->BuildSteadyStateRhs();
 
         Initialise();
 
         IterateTemperature(stopToken);
+    }
+
+    Core::Tensor3d ISolver::BuildSolidMask() const
+    {
+        return Voxeliser::BuildSolidMask(_partGeometry, _parameters);
+    }
+
+    void ISolver::ComputeTransientSimulation(std::stop_token stopToken,
+                                             std::function<void()> onTimeStep)
+    {
+        ZoneScoped;
+
+        if (!_initialConditions.has_value())
+            throw std::invalid_argument("Transient simulation needs initial conditions");
+
+        const int rows = _parameters.Rows;
+        const int columns = _parameters.Columns;
+        const int layers = _parameters.Layers;
+
+        _temperatureTensor = std::make_shared<Core::Tensor3d>(rows, columns, layers);
+        _temperatureTensor->setConstant(_initialConditions.value().Temperature);
+
+        _residualTensor = std::make_shared<Core::Tensor3d>(rows, columns, layers);
+        _residualTensor->setZero();
+
+        _solidMask = std::make_shared<Core::Tensor3d>(BuildSolidMask());
+        _pointMask = std::make_shared<Core::Tensor3d>(Voxeliser::BuildPointMask(*_solidMask));
+
+        const auto problem = std::make_shared<DiscreteProblem>(
+            _parameters, _materialProperties, _boundaryConditions, *_solidMask, _partGeometry);
+
+        problem->ApplyFixedTemperatures(*_temperatureTensor);
+
+        _system = std::make_shared<SystemMatrix>(problem->GetFixedTemperatureMask(),
+                                                 *_solidMask,
+                                                 problem->GetSurfaceConductance(),
+                                                 problem->BuildInverseFourierNumber());
+
+        const auto steadyStateRhs = problem->BuildSteadyStateRhs();
+        const auto heatCapacity = problem->BuildHeatCapacity();
+
+        StoreSnapshot();
+
+        for (auto timeStep = 1; timeStep <= _parameters.NumberOfTimeSteps; timeStep++)
+        {
+            if (stopToken.stop_requested())
+                return;
+
+            _currentTimeStep = timeStep;
+
+            // b = steady-state rhs + heat capacity * previous temperature / 6
+            _rhs = steadyStateRhs + heatCapacity * (*_temperatureTensor) / Stencil::SCALE;
+
+            Initialise();
+
+            IterateTemperature(stopToken);
+
+            const double temperatureMax =
+                Core::Tensor3dStatistics::Max(*_temperatureTensor, *_pointMask);
+            const double temperatureMean =
+                Core::Tensor3dStatistics::Mean(*_temperatureTensor, *_pointMask);
+            const double temperatureMin =
+                Core::Tensor3dStatistics::Min(*_temperatureTensor, *_pointMask);
+
+            auto timeStepMetric =
+                std::make_shared<Core::TimeStepMetric>(timeStep,
+                                                       timeStep * _parameters.TimeStep,
+                                                       GetCurrentIteration(),
+                                                       temperatureMax,
+                                                       temperatureMean,
+                                                       temperatureMin);
+
+            _timeStepMetrics.push_back(timeStepMetric);
+
+            StoreSnapshot();
+
+            if (onTimeStep)
+                onTimeStep();
+        }
+    }
+
+    void ISolver::StoreSnapshot()
+    {
+        ZoneScoped;
+
+        _temperatureSnapshots.push_back(std::make_shared<Core::Tensor3d>(
+            Core::Tensor3dSampler::Downsample(*_temperatureTensor, _snapshotStride)));
+
+        _residualSnapshots.push_back(std::make_shared<Core::Tensor3d>(
+            Core::Tensor3dSampler::Downsample(*_residualTensor, _snapshotStride)));
     }
 
     void ISolver::PrintResidual()
@@ -44,6 +160,23 @@ namespace HeatTransfer::Solver
             std::cout << std::format("Max residual  : {}", residual->ResidualMax) << std::endl;
             std::cout << std::format("Mean residual : {}", residual->ResidualMean) << std::endl;
             std::cout << std::format("RMS residual  : {}", residual->ResidualRMS) << std::endl;
+            std::cout << std::endl;
+        }
+    }
+
+    void ISolver::PrintTimeSteps()
+    {
+        for (const auto& timeStep : _timeStepMetrics)
+        {
+            std::cout << std::format("Step              : {}", timeStep->TimeStep) << std::endl;
+            std::cout << std::format("Time              : {} s", timeStep->Time) << std::endl;
+            std::cout << std::format("Num of Iterations : {}", timeStep->Iterations) << std::endl;
+            std::cout << std::format("Min Temperature   : {} K", timeStep->TemperatureMin)
+                      << std::endl;
+            std::cout << std::format("Mean Temperature  : {} K", timeStep->TemperatureMean)
+                      << std::endl;
+            std::cout << std::format("Max Temperature   : {} K", timeStep->TemperatureMax)
+                      << std::endl;
             std::cout << std::endl;
         }
     }
@@ -79,6 +212,11 @@ namespace HeatTransfer::Solver
         return _currentIteration;
     }
 
+    int ISolver::GetCurrentTimeStep() const
+    {
+        return _currentTimeStep;
+    }
+
     const std::vector<std::shared_ptr<Core::ErrorMetric>>& ISolver::GetErrorMetrics()
     {
         return _errorMetrics;
@@ -89,57 +227,44 @@ namespace HeatTransfer::Solver
         return _residualMetrics;
     }
 
-    std::shared_ptr<Eigen::MatrixXd> ISolver::GetTemperatureMatrix()
+    std::shared_ptr<Core::Tensor3d> ISolver::GetTemperatureTensor()
     {
-        return _temperatureMatrix;
+        return _temperatureTensor;
     }
 
-    std::shared_ptr<Eigen::MatrixXd> ISolver::GetResidualMatrix()
+    std::shared_ptr<Core::Tensor3d> ISolver::GetResidualTensor()
     {
-        return _residualMatrix;
+        return _residualTensor;
     }
 
-    void ISolver::ApplyBoundaryConditions()
+    std::shared_ptr<Core::Tensor3d> ISolver::GetSolidMask()
     {
-        auto& T = *_temperatureMatrix;
+        return _solidMask;
+    }
 
-        const Eigen::Index rows = T.rows();
-        const Eigen::Index cols = T.cols();
+    std::shared_ptr<Core::Tensor3d> ISolver::GetPointMask()
+    {
+        return _pointMask;
+    }
 
-        T.row(0) = Eigen::VectorXd::Constant(cols, _boundaryCondition.TopEdge);
-        T.row(rows - 1) = Eigen::VectorXd::Constant(cols, _boundaryCondition.BottomEdge);
-        T.col(0) = Eigen::VectorXd::Constant(rows, _boundaryCondition.LeftEdge);
-        T.col(cols - 1) = Eigen::VectorXd::Constant(rows, _boundaryCondition.RightEdge);
+    const std::vector<std::shared_ptr<Core::Tensor3d>>& ISolver::GetTemperatureSnapshots()
+    {
+        return _temperatureSnapshots;
+    }
 
-        // Set inner square
-        const int h1 = std::floor(rows / 4);
-        const int h2 = std::floor(3 * rows / 4);
-        const int h3 = std::floor(cols / 4);
-        const int h4 = std::floor(3 * cols / 4);
-        const int c1 = std::floor(rows / 2) - 1;
-        const int c2 = std::floor(cols / 2) - 1;
+    const std::vector<std::shared_ptr<Core::Tensor3d>>& ISolver::GetResidualSnapshots()
+    {
+        return _residualSnapshots;
+    }
 
-        T(Eigen::seq(h1, h2), h3) =
-            Eigen::VectorXd::Constant(h2 - h1 + 1, _boundaryCondition.InnerSquare);
-
-        T(Eigen::seq(h1, h2), h4) =
-            Eigen::VectorXd::Constant(h2 - h1 + 1, _boundaryCondition.InnerSquare);
-
-        T(h1, Eigen::seq(h3, h4)) =
-            Eigen::RowVectorXd::Constant(h4 - h3 + 1, _boundaryCondition.InnerSquare);
-
-        T(h2, Eigen::seq(h3, h4)) =
-            Eigen::RowVectorXd::Constant(h4 - h3 + 1, _boundaryCondition.InnerSquare);
-
-        T(c1, c2) = _boundaryCondition.CenterPoint;
+    int ISolver::GetSnapshotStride()
+    {
+        return _snapshotStride;
     }
 
     void ISolver::IterateTemperature(std::stop_token stopToken)
     {
         ZoneScoped;
-
-        const Eigen::Index rows = _temperatureMatrix->rows();
-        const Eigen::Index cols = _temperatureMatrix->cols();
 
         const int maxIterations = _parameters.MaxIterations;
         const double residualTolerance = _parameters.ResidualTolerance;
@@ -153,29 +278,28 @@ namespace HeatTransfer::Solver
         auto indexR = (size_t)_parameters.ResidualTrackingMetric;
         auto indexE = (size_t)_parameters.ErrorTrackingMetric;
 
-        // Preallocate Eigen matrices for performance
-        Eigen::MatrixXd oldTemperature(rows, cols);
-        Eigen::ArrayXXd errorArray(rows, cols);
-        Eigen::ArrayXXd residualArray(rows, cols);
+        // Preallocate for performance
+        Core::Tensor3d oldTemperature(_temperatureTensor->dimensions());
+        Core::Tensor3d errorTensor(_temperatureTensor->dimensions());
+
+        const double numPartPoints = Core::Tensor3dMapper::AsVector(*_pointMask).sum();
 
         while (!stopToken.stop_requested() && iterations < maxIterations &&
                residualTracker[indexR] > residualTolerance && errorTracker[indexE] > errorTolerance)
         {
-            oldTemperature = *_temperatureMatrix;
+            oldTemperature = *_temperatureTensor;
 
             Iterate();
 
-            UpdateResidualMatrix();
+            UpdateResidualTensor();
 
-            errorArray = (*_temperatureMatrix - oldTemperature).array();
-            const double errorMax = errorArray.abs().maxCoeff();
-            const double errorMean = errorArray.abs().mean();
-            const double errorRMS = std::sqrt(errorArray.square().mean());
+            errorTensor = *_temperatureTensor - oldTemperature;
 
-            residualArray = (*_residualMatrix).array();
-            const double residualMax = residualArray.abs().maxCoeff();
-            const double residualMean = residualArray.abs().mean();
-            const double residualRMS = std::sqrt(residualArray.square().mean());
+            const auto [errorMax, errorMean, errorRMS] =
+                ComputeMaxMeanRMS(errorTensor, numPartPoints);
+
+            const auto [residualMax, residualMean, residualRMS] =
+                ComputeMaxMeanRMS(*_residualTensor, numPartPoints);
 
             residualTracker = {residualMax, residualMean, residualRMS};
             errorTracker = {errorMax, errorMean, errorRMS};
@@ -195,111 +319,33 @@ namespace HeatTransfer::Solver
         }
     }
 
-    bool ISolver::IsInsulated(Eigen::Index row,
-                              Eigen::Index col,
-                              Eigen::Index numRows,
-                              Eigen::Index numCols)
-    {
-        if (row == 0 || row == numRows - 1 || col == 0 || col == numCols - 1)
-            return true;
-
-        // Inner square
-        const int h1 = std::floor(numRows / 4);
-        const int h2 = std::floor(3 * numRows / 4);
-        const int h3 = std::floor(numCols / 4);
-        const int h4 = std::floor(3 * numCols / 4);
-        const int c1 = std::floor(numRows / 2) - 1;
-        const int c2 = std::floor(numCols / 2) - 1;
-
-        if ((row == h1 || row == h2) && col >= h3 && col <= h4)
-            return true;
-
-        if ((col == h3 || col == h4) && row >= h1 && row <= h2)
-            return true;
-
-        return row == c1 && col == c2;
-    }
-
-    Eigen::MatrixXd ISolver::BuildInsulatedMask()
-    {
-        const auto rows = _temperatureMatrix->rows();
-        const auto cols = _temperatureMatrix->cols();
-
-        Eigen::MatrixXd insulated(rows, cols);
-
-        for (Eigen::Index j = 0; j < cols; j++)
-        {
-            for (Eigen::Index i = 0; i < rows; i++)
-            {
-                insulated(i, j) = IsInsulated(i, j, rows, cols);
-            }
-        }
-
-        return insulated;
-    }
-
-    Eigen::MatrixXd ISolver::BuildHeating()
-    {
-        // The right-hand side b of H * x = b. The factor of 0.25 matches the scaling used by
-        // Stencil::ComputeResidual, i.e. r = b - x + 0.25 * (sum of neighbours)
-
-        const auto rows = _insulated.rows();
-        const auto cols = _insulated.cols();
-
-        auto q_g = _materialProperties.InternalHeatGeneration;
-        auto k = _materialProperties.ThermalConductivity;
-        auto h = 1.0 / std::max(rows, cols);
-
-        Eigen::MatrixXd heating =
-            Eigen::MatrixXd::Constant(rows, cols, 0.25f * pow(h, 2) * q_g / k);
-        heating.array() = _insulated.array().select(0.0, heating.array());
-
-        return heating;
-    }
-
-    void ISolver::UpdateResidualMatrix()
+    void ISolver::UpdateResidualTensor()
     {
         ZoneScoped;
 
-        const Eigen::Index rows = _temperatureMatrix->rows();
-        const Eigen::Index cols = _temperatureMatrix->cols();
+        // Compute the absolute residual |b - H * x|
 
-        _residualMatrix = std::make_shared<Eigen::MatrixXd>(rows, cols);
-        _residualMatrix->setZero();
+        auto residual = std::make_shared<Core::Tensor3d>(
+            Stencil::ComputeResidual(*_temperatureTensor, _rhs, *_system));
 
-        auto& T = *_temperatureMatrix;
-        auto& R = *_residualMatrix;
+        auto R = Core::Tensor3dMapper::AsVector(*residual);
+        R = R.cwiseAbs();
 
-        auto q_g = _materialProperties.InternalHeatGeneration;
-        auto k = _materialProperties.ThermalConductivity;
-        auto h = 1.0 / std::max(rows, cols);
-        auto heating = Eigen::MatrixXd::Constant(rows - 2, cols - 2, pow(h, 2) * q_g / k);
+        _residualTensor = residual;
+    }
 
-        R.block(1, 1, rows - 2, cols - 2) =
-            T.block(1, 1, rows - 2, cols - 2) -
-            (T.block(0, 1, rows - 2, cols - 2) + T.block(2, 1, rows - 2, cols - 2) +
-             T.block(1, 0, rows - 2, cols - 2) + T.block(1, 2, rows - 2, cols - 2) + heating) *
-                0.25f;
+    std::array<double, 3> ISolver::ComputeMaxMeanRMS(const Core::Tensor3d& matrix,
+                                                     double numPartPoints)
+    {
+        const auto M = Core::Tensor3dMapper::AsVector(matrix);
 
-        const int h1 = std::floor(rows / 4);
-        const int h2 = std::floor(3 * rows / 4);
-        const int h3 = std::floor(cols / 4);
-        const int h4 = std::floor(3 * cols / 4);
-        const int c1 = std::floor(rows / 2) - 1;
-        const int c2 = std::floor(cols / 2) - 1;
+        const double maxValue = M.cwiseAbs().maxCoeff();
+        const double total = M.cwiseAbs().sum();
+        const double squaredTotal = M.squaredNorm();
 
-        R.row(0) = Eigen::VectorXd::Constant(cols, 0);
-        R.row(rows - 1) = Eigen::VectorXd::Constant(cols, 0);
-        R.col(0) = Eigen::VectorXd::Constant(rows, 0);
-        R.col(cols - 1) = Eigen::VectorXd::Constant(rows, 0);
+        double mean = total / numPartPoints;
+        double rms = std::sqrt(squaredTotal / numPartPoints);
 
-        R(Eigen::seq(h1, h2), h3) = Eigen::VectorXd::Constant(h2 - h1 + 1, 0);
-        R(Eigen::seq(h1, h2), h4) = Eigen::VectorXd::Constant(h2 - h1 + 1, 0);
-        R(h1, Eigen::seq(h3, h4)) = Eigen::RowVectorXd::Constant(h4 - h3 + 1, 0);
-        R(h2, Eigen::seq(h3, h4)) = Eigen::RowVectorXd::Constant(h4 - h3 + 1, 0);
-
-        R(c1, c2) = 0;
-
-        R = R.cwiseAbs().eval();
+        return {maxValue, mean, rms};
     }
 }

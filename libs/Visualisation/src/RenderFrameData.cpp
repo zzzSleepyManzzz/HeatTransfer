@@ -1,284 +1,190 @@
 #include "HeatTransfer/Visualisation/RenderFrameData.h"
 
+#include <algorithm>
+#include <stdexcept>
+
+#include <tracy/Tracy.hpp>
+
+#include "HeatTransfer/Core/Tensor3dMapper.h"
+#include "HeatTransfer/Core/Tensor3dSampler.h"
+#include "HeatTransfer/Core/Tensor3dStatistics.h"
+
 namespace HeatTransfer::Visualisation
 {
     RenderFrameData::RenderFrameData(
         std::shared_ptr<HeatTransfer::SimulationRunner::SimulationOutput> output)
+        : _temperature(output->TemperatureTensor)
+        , _residual(output->ResidualTensor)
+        , _temperatureSnapshots(output->TemperatureSnapshots)
+        , _residualSnapshots(output->ResidualSnapshots)
+        , _pointMask(output->PointMask)
+        , _hasEmptyCells(Core::Tensor3dMapper::AsVector(*output->SolidMask).minCoeff() == 0.0)
+        , _snapshotStride(output->SnapshotStride)
+        , _snapshotPointMask(std::make_shared<Core::Tensor3d>(
+              Core::Tensor3dSampler::Downsample(*_pointMask, _snapshotStride)))
+        , _dimensions(output->TemperatureTensor->dimensions())
+        , _timeStep(GetNumberOfTimeSteps())
     {
-        auto temperatureMatrix = output->TemperatureMatrix;
-        const auto& errorMetrics = output->ErrorMetrics;
+        ComputeFieldRanges();
 
-        auto residualMatrix = output->ResidualMatrix;
-        const auto& residualMetrics = output->ResidualMetrics;
+        if (!_temperatureSnapshots.empty())
+            PopulateTimeStepFields();
 
-        auto& T = *temperatureMatrix;
-        auto& R = *residualMatrix;
+        PopulateConvergenceSeries(*output);
+    }
 
-        int total_elements = (int)T.rows() * (int)T.cols();
-        int target_num_elements = 10000;
-        int stride = std::max(
-            1, (int)std::ceil(std::sqrt((double)total_elements / (double)target_num_elements)));
+    void RenderFrameData::ComputeFieldRanges()
+    {
+        _temperatureMin = Core::Tensor3dStatistics::Min(*_temperature, *_pointMask);
+        _temperatureMax = Core::Tensor3dStatistics::Max(*_temperature, *_pointMask);
 
-        _rows = (T.rows() + stride - 1) / stride;
-        _cols = (T.cols() + stride - 1) / stride;
+        _residualMin = Core::Tensor3dStatistics::Min(*_residual, *_pointMask);
+        _residualMax = Core::Tensor3dStatistics::Max(*_residual, *_pointMask);
 
-        _temperature_values.reserve(_rows * _cols);
-        _residual_values.reserve(_rows * _cols);
-
-        for (auto i = 0u; i < T.rows(); i += stride)
+        for (std::size_t i = 0; i < _temperatureSnapshots.size(); i++)
         {
-            for (auto j = 0u; j < T.cols(); j += stride)
-            {
-                _temperature_values.push_back(T(i, j));
-                _residual_values.push_back(R(i, j));
-            }
+            const auto& temperature = *_temperatureSnapshots[i];
+            const auto& residual = *_residualSnapshots[i];
+
+            _temperatureMin = std::min(
+                _temperatureMin, Core::Tensor3dStatistics::Min(temperature, *_snapshotPointMask));
+            _temperatureMax = std::max(
+                _temperatureMax, Core::Tensor3dStatistics::Max(temperature, *_snapshotPointMask));
+
+            _residualMin = std::min(_residualMin,
+                                    Core::Tensor3dStatistics::Min(residual, *_snapshotPointMask));
+            _residualMax = std::max(_residualMax,
+                                    Core::Tensor3dStatistics::Max(residual, *_snapshotPointMask));
+        }
+    }
+
+    void RenderFrameData::PopulateTimeStepFields()
+    {
+        // Populate temperature and residual tensors for the last time step
+
+        _temperature = std::make_shared<Core::Tensor3d>(_dimensions);
+        _residual = std::make_shared<Core::Tensor3d>(_dimensions);
+
+        SetTimeStep(GetNumberOfTimeSteps());
+    }
+
+    void RenderFrameData::PopulateConvergenceSeries(
+        const HeatTransfer::SimulationRunner::SimulationOutput& output)
+    {
+        for (auto errorMetric : output.ErrorMetrics)
+        {
+            _iterations.Values.push_back((double)_iterations.Values.size() + 1.0);
+            _maxErrors.Values.push_back(errorMetric->ErrorMax);
+            _meanErrors.Values.push_back(errorMetric->ErrorMean);
+            _rmsErrors.Values.push_back(errorMetric->ErrorRMS);
         }
 
-        // Populate other values
-
-        int N = _cols * _rows;
-
-        _x_values = std::vector<double>(N, 0);
-        _y_values = std::vector<double>(N, 0);
-
-        _x_min = 0;
-        _x_max = T.cols();
-
-        _y_min = 0;
-        _y_max = T.rows();
-
-        _temperature_min =
-            *std::min_element(_temperature_values.begin(), _temperature_values.end());
-        _temperature_max =
-            *std::max_element(_temperature_values.begin(), _temperature_values.end());
-
-        _residual_min = *std::min_element(_residual_values.begin(), _residual_values.end());
-        _residual_max = *std::max_element(_residual_values.begin(), _residual_values.end());
-
-        auto x_step = (_x_max - _x_min) / (_cols - 1);
-        auto y_step = (_y_max - _y_min) / (_rows - 1);
-
-        for (int i = 0; i < _rows; i++)
+        for (auto residualMetric : output.ResidualMetrics)
         {
-            for (int j = 0; j < _cols; j++)
-            {
-                int index = i * _cols + j;
-                _x_values[index] = _x_min + j * x_step;
-                _y_values[index] = _y_min + i * y_step;
-            }
+            _maxResiduals.Values.push_back(residualMetric->ResidualMax);
+            _meanResiduals.Values.push_back(residualMetric->ResidualMean);
+            _rmsResiduals.Values.push_back(residualMetric->ResidualRMS);
         }
 
-        // Populate error and residual related information
+        ComputeRange(_iterations);
 
-        for (auto errorMetric : errorMetrics)
-        {
-            _iterations.push_back(errorMetric->Iteration);
-            _maxErrors.push_back(errorMetric->ErrorMax);
-            _meanErrors.push_back(errorMetric->ErrorMean);
-            _RMS_Errors.push_back(errorMetric->ErrorRMS);
-        }
+        ComputeRange(_maxErrors);
+        ComputeRange(_meanErrors);
+        ComputeRange(_rmsErrors);
 
-        for (auto residualMetric : residualMetrics)
-        {
-            _maxResiduals.push_back(residualMetric->ResidualMax);
-            _meanResiduals.push_back(residualMetric->ResidualMean);
-            _RMS_Residuals.push_back(residualMetric->ResidualRMS);
-        }
-
-        _iterations_min = *std::min_element(_iterations.begin(), _iterations.end());
-        _iterations_max = *std::max_element(_iterations.begin(), _iterations.end());
-
-        _maxErrors_min = *std::min_element(_maxErrors.begin(), _maxErrors.end());
-        _maxErrors_max = *std::max_element(_maxErrors.begin(), _maxErrors.end());
-
-        _meanErrors_min = *std::min_element(_meanErrors.begin(), _meanErrors.end());
-        _meanErrors_max = *std::max_element(_meanErrors.begin(), _meanErrors.end());
-
-        _RMS_Errors_min = *std::min_element(_RMS_Errors.begin(), _RMS_Errors.end());
-        _RMS_Errors_max = *std::max_element(_RMS_Errors.begin(), _RMS_Errors.end());
-
-        _maxResiduals_min = *std::min_element(_maxResiduals.begin(), _maxResiduals.end());
-        _maxResiduals_max = *std::max_element(_maxResiduals.begin(), _maxResiduals.end());
-
-        _meanResiduals_min = *std::min_element(_meanResiduals.begin(), _meanResiduals.end());
-        _meanResiduals_max = *std::max_element(_meanResiduals.begin(), _meanResiduals.end());
-
-        _RMS_Residuals_min = *std::min_element(_RMS_Residuals.begin(), _RMS_Residuals.end());
-        _RMS_Residuals_max = *std::max_element(_RMS_Residuals.begin(), _RMS_Residuals.end());
+        ComputeRange(_maxResiduals);
+        ComputeRange(_meanResiduals);
+        ComputeRange(_rmsResiduals);
     }
 
-    const std::vector<double>& RenderFrameData::Get_X_Values()
+    void RenderFrameData::ComputeRange(PlotSeries& series)
     {
-        return _x_values;
+        if (series.Values.empty())
+            return;
+
+        const auto [min, max] = std::minmax_element(series.Values.begin(), series.Values.end());
+
+        series.Min = *min;
+        series.Max = *max;
     }
 
-    const std::vector<double>& RenderFrameData::Get_Y_Values()
+    const Core::Tensor3d& RenderFrameData::GetField(PlotField field) const
     {
-        return _y_values;
+        return field == PlotField::RESIDUAL ? *_residual : *_temperature;
     }
 
-    const std::vector<double>& RenderFrameData::Get_Temperature_Values()
+    double RenderFrameData::GetFieldMin(PlotField field) const
     {
-        return _temperature_values;
+        return field == PlotField::RESIDUAL ? _residualMin : _temperatureMin;
     }
 
-    const std::vector<double>& RenderFrameData::Get_Residual_Values()
+    double RenderFrameData::GetFieldMax(PlotField field) const
     {
-        return _residual_values;
+        return field == PlotField::RESIDUAL ? _residualMax : _temperatureMax;
     }
 
-    int RenderFrameData::GetRows()
+    const Core::Tensor3d& RenderFrameData::GetPointMask() const
     {
-        return _rows;
+        return *_pointMask;
     }
 
-    int RenderFrameData::GetCols()
+    int RenderFrameData::GetTimeStep() const
     {
-        return _cols;
+        return _timeStep;
     }
 
-    double RenderFrameData::Get_X_Min()
+    int RenderFrameData::GetNumberOfTimeSteps() const
     {
-        return _x_min;
+        return std::max(0, (int)_temperatureSnapshots.size() - 1);
     }
 
-    double RenderFrameData::Get_X_Max()
+    void RenderFrameData::SetTimeStep(int timeStep)
     {
-        return _x_max;
+        ZoneScoped;
+
+        _timeStep = std::clamp(timeStep, 0, GetNumberOfTimeSteps());
+
+        *_temperature = UpsampleSnapshot(*_temperatureSnapshots[_timeStep]);
+        *_residual = UpsampleSnapshot(*_residualSnapshots[_timeStep]);
     }
 
-    double RenderFrameData::Get_Y_Min()
+    Core::Tensor3d RenderFrameData::UpsampleSnapshot(const Core::Tensor3d& snapshot)
     {
-        return _y_min;
+        auto upsampled = Core::Tensor3dSampler::Upsample(snapshot, _snapshotStride, _dimensions);
+
+        if (!_hasEmptyCells)
+            return upsampled;
+
+        const Core::Tensor3d partSnapshot = snapshot * *_snapshotPointMask;
+
+        const auto upsampledPart =
+            Core::Tensor3dSampler::Upsample(partSnapshot, _snapshotStride, _dimensions);
+        const auto upsampledPointMask =
+            Core::Tensor3dSampler::Upsample(*_snapshotPointMask, _snapshotStride, _dimensions);
+
+        return (upsampledPointMask > 0.0).select(upsampledPart / upsampledPointMask, upsampled);
     }
 
-    double RenderFrameData::Get_Y_Max()
-    {
-        return _y_max;
-    }
-
-    double RenderFrameData::Get_Temperature_Min()
-    {
-        return _temperature_min;
-    }
-
-    double RenderFrameData::Get_Temperature_Max()
-    {
-        return _temperature_max;
-    }
-
-    double RenderFrameData::Get_Residual_Min()
-    {
-        return _residual_min;
-    }
-
-    double RenderFrameData::Get_Residual_Max()
-    {
-        return _residual_max;
-    }
-
-    const std::vector<double>& RenderFrameData::Get_Iterations()
+    const PlotSeries& RenderFrameData::GetIterations() const
     {
         return _iterations;
     }
 
-    const std::vector<double>& RenderFrameData::Get_MaxErrors()
+    const PlotSeries& RenderFrameData::GetConvergence(ConvergenceMetric metric,
+                                                      Core::TrackingMetric statistic) const
     {
-        return _maxErrors;
-    }
+        const bool isResidual = metric == ConvergenceMetric::RESIDUAL;
 
-    const std::vector<double>& RenderFrameData::Get_MeanErrors()
-    {
-        return _meanErrors;
-    }
-
-    const std::vector<double>& RenderFrameData::Get_RMS_Errors()
-    {
-        return _RMS_Errors;
-    }
-
-    const std::vector<double>& RenderFrameData::Get_MaxResiduals()
-    {
-        return _maxResiduals;
-    }
-
-    const std::vector<double>& RenderFrameData::Get_MeanResiduals()
-    {
-        return _meanResiduals;
-    }
-
-    const std::vector<double>& RenderFrameData::Get_RMS_Residuals()
-    {
-        return _RMS_Residuals;
-    }
-
-    double RenderFrameData::Get_Iterations_Min()
-    {
-        return _iterations_min;
-    }
-
-    double RenderFrameData::Get_Iterations_Max()
-    {
-        return _iterations_max;
-    }
-
-    double RenderFrameData::Get_MaxErrors_Min()
-    {
-        return _maxErrors_min;
-    }
-
-    double RenderFrameData::Get_MaxErrors_Max()
-    {
-        return _maxErrors_max;
-    }
-
-    double RenderFrameData::Get_MeanErrors_Min()
-    {
-        return _meanErrors_min;
-    }
-
-    double RenderFrameData::Get_MeanErrors_Max()
-    {
-        return _meanErrors_max;
-    }
-
-    double RenderFrameData::Get_RMS_Errors_Min()
-    {
-        return _RMS_Errors_min;
-    }
-
-    double RenderFrameData::Get_RMS_Errors_Max()
-    {
-        return _RMS_Errors_max;
-    }
-
-    double RenderFrameData::Get_MaxResiduals_Min()
-    {
-        return _maxResiduals_min;
-    }
-
-    double RenderFrameData::Get_MaxResiduals_Max()
-    {
-        return _maxResiduals_max;
-    }
-
-    double RenderFrameData::Get_MeanResiduals_Min()
-    {
-        return _meanResiduals_min;
-    }
-
-    double RenderFrameData::Get_MeanResiduals_Max()
-    {
-        return _meanResiduals_max;
-    }
-
-    double RenderFrameData::Get_RMS_Residuals_Min()
-    {
-        return _RMS_Residuals_min;
-    }
-
-    double RenderFrameData::Get_RMS_Residuals_Max()
-    {
-        return _RMS_Residuals_max;
+        switch (statistic)
+        {
+            case Core::TrackingMetric::MAX:
+                return isResidual ? _maxResiduals : _maxErrors;
+            case Core::TrackingMetric::MEAN:
+                return isResidual ? _meanResiduals : _meanErrors;
+            case Core::TrackingMetric::RMS:
+                return isResidual ? _rmsResiduals : _rmsErrors;
+            default:
+                throw std::runtime_error("Invalid tracking metric");
+        }
     }
 }

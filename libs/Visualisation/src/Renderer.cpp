@@ -24,6 +24,30 @@ namespace HeatTransfer::Visualisation
         }
 
         // Setup OpenGL version
+        const char* glsl_version = SetupOpenGLVersion();
+
+        // Create window
+        if (!OpenWindow())
+            return;
+
+        if (!LoadOpenGL())
+            return;
+
+        // Setup context
+        CreateContexts();
+
+        // Setup style
+        SetupStyle();
+
+        // Setup backend
+        SetupBackend(glsl_version);
+
+        // Initialise renderer members
+        CreatePanels();
+    }
+
+    const char* Renderer::SetupOpenGLVersion()
+    {
 #if defined(__APPLE__)
         // GL 3.2 + GLSL 150 (MacOS)
         const char* glsl_version = "#version 150";
@@ -38,7 +62,11 @@ namespace HeatTransfer::Visualisation
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 #endif
 
-        // Create window
+        return glsl_version;
+    }
+
+    bool Renderer::OpenWindow()
+    {
         GLFWmonitor* primaryMonitor = glfwGetPrimaryMonitor();
         const GLFWvidmode* mode = glfwGetVideoMode(primaryMonitor);
 
@@ -51,46 +79,63 @@ namespace HeatTransfer::Visualisation
         {
             std::cerr << "Failed to create GLFW window" << std::endl;
             glfwTerminate();
-            return;
+            return false;
         }
         glfwMaximizeWindow(_window);
         glfwMakeContextCurrent(_window);
 
+        return true;
+    }
+
+    bool Renderer::LoadOpenGL()
+    {
         if (!gladLoadGL(glfwGetProcAddress))
         {
             std::cerr << "Failed to init GLAD" << std::endl;
-            return;
+            return false;
         }
         glfwSwapInterval(1); // Enable vsync - easier CPU load
 
-        // Setup context
+        return true;
+    }
+
+    void Renderer::CreateContexts()
+    {
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
         ImPlot::CreateContext();
         ImPlot3D::CreateContext();
+    }
 
-        // Setup style
-        ImGui::StyleColorsDark();
+    void Renderer::SetupStyle()
+    {
+        Theme::ApplyCharcoal();
 
-        const auto dpiScale = ImGui_ImplGlfw_GetContentScaleForMonitor(primaryMonitor);
+        const auto dpiScale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
 
         ImGuiStyle& style = ImGui::GetStyle();
-        style.FontSizeBase = 15.0f; // 13 (default) -> 15 pixels, before DPI scaling
+        style.FontSizeBase = 17.0f; // 13 (default) -> 17 pixels, before DPI scaling
         style.ScaleAllSizes(dpiScale);
         style.FontScaleDpi = dpiScale;
 
-        ImGuiIO& io = ImGui::GetIO();
-        io.Fonts->AddFontDefault();
+        Theme::LoadFonts();
+    }
 
-        // Setup backend
+    void Renderer::SetupBackend(const char* glsl_version)
+    {
         ImGui_ImplGlfw_InitForOpenGL(_window, true);
         ImGui_ImplOpenGL3_Init(glsl_version);
+    }
 
-        // Initialise renderer members
+    void Renderer::CreatePanels()
+    {
         auto consoleLogger = std::make_shared<ConsoleLogger>();
+        auto setupState = std::make_shared<SetupState>();
 
-        _sidePanel = std::make_shared<SidePanel>(consoleLogger);
-        _plotsPanel = std::make_shared<PlotsPanel>(consoleLogger);
+        _menuBar = std::make_shared<MenuBar>(consoleLogger, setupState, _window);
+        _statusBar = std::make_shared<StatusBar>(consoleLogger, setupState);
+        _sidePanel = std::make_shared<SidePanel>(consoleLogger, setupState);
+        _plotsPanel = std::make_shared<PlotsPanel>(consoleLogger, setupState);
         _consolePanel = std::make_shared<ConsolePanel>(consoleLogger);
     }
 
@@ -103,6 +148,8 @@ namespace HeatTransfer::Visualisation
 
         // Show panels
 
+        _menuBar->Render(model);
+        _statusBar->Render(model);
         _sidePanel->Render(model);
         _plotsPanel->Render(model);
         _consolePanel->Render(model);

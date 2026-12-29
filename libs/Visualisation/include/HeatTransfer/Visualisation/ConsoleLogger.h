@@ -14,7 +14,7 @@ namespace HeatTransfer::Visualisation
         void AddSpace();
         void Clear();
 
-        const std::vector<std::string>& GetLines();
+        const std::vector<std::string>& GetLines() const;
 
     private:
         std::vector<std::string> _lines = {};
