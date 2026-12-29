@@ -5,7 +5,7 @@
 A C++23 desktop app for steady-state and transient 3D heat conduction in STL parts. Import a part, click its surfaces to set boundary conditions, and solve on a voxel grid with a multigrid-preconditioned conjugate gradient solver.
 
 ![Diamond lattice bowl](docs/images/diamond_bowl.png)
-<sub>Diamond lattice bowl on a 201 × 201 × 98 grid, solved in 7 iterations and 2.44 s.</sub>
+<sub>Diamond lattice bowl on a 201 × 201 × 98 grid, solved in 7 iterations and 1.71 s.</sub>
 
 ## Features
 
