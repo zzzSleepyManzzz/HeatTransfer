@@ -13,6 +13,7 @@ target_link_libraries(Orchestration
     PUBLIC Visualisation
 
     PRIVATE Tracy::TracyClient
+    PRIVATE CompilerWarnings
 )
 
 add_library(HeatTransfer::Orchestration ALIAS Orchestration)

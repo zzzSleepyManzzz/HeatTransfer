@@ -15,6 +15,8 @@ target_include_directories(Core
 
 target_link_libraries(Core
     PUBLIC Eigen3::Eigen
+
+    PRIVATE CompilerWarnings
 )
 
 add_library(HeatTransfer::Core ALIAS Core)

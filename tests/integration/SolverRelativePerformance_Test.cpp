@@ -29,7 +29,7 @@ namespace
                 HeatTransfer::Tests::TestBox::BuildTriangles(parameters));
 
         solver->ComputeSteadyStateSimulation();
-        return solver->GetResidualMetrics().size();
+        return (int)solver->GetResidualMetrics().size();
     }
 }
 
