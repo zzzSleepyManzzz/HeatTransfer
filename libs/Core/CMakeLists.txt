@@ -1,22 +1,9 @@
 add_library(Core
-    src/BoundaryConditions.cpp
-    src/InitialConditions.cpp
-    src/MaterialProperties.cpp
-    src/SimulationParameters.cpp
-    src/SurfaceCondition.cpp
-    src/Tensor3dMapper.cpp
-    src/Tensor3dSampler.cpp
-    src/Tensor3dStatistics.cpp
+    INTERFACE
 )
 
 target_include_directories(Core
-    PUBLIC include
-)
-
-target_link_libraries(Core
-    PUBLIC Eigen3::Eigen
-
-    PRIVATE CompilerWarnings
+    INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 add_library(HeatTransfer::Core ALIAS Core)
