@@ -6,6 +6,14 @@ FetchContent_Declare(implot3d
 )
 FetchContent_MakeAvailable(implot3d)
 
+FetchContent_Declare(nfd
+    GIT_REPOSITORY https://github.com/btzy/nativefiledialog-extended.git
+    GIT_TAG 65b2f070a0fcfee0d453a64e770a217ab0b6ff4f # v1.4.1
+)
+set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal instead of GTK")
+set(NFD_WAYLAND OFF CACHE BOOL "Support Wayland on Linux")
+FetchContent_MakeAvailable(nfd)
+
 add_library(Visualisation
     src/ConditionEditor.cpp
     src/ConsoleLogger.cpp
@@ -65,6 +73,7 @@ target_link_libraries(Visualisation
     PUBLIC imgui::imgui
     PUBLIC implot::implot
 
+    PRIVATE nfd::nfd
     PRIVATE Tracy::TracyClient
 )
 
