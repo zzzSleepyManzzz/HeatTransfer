@@ -2,6 +2,7 @@ find_package(Catch2 REQUIRED)
 
 # Unit tests
 add_executable(unit_tests
+    TestBox.cpp
     unit/SmootherFactory_Test.cpp
     unit/Tensor3dSampler_Test.cpp
     unit/DiscreteProblem_Test.cpp
@@ -28,10 +29,8 @@ target_link_libraries(unit_tests
 
 # Integration tests
 add_executable(integration_tests
-    integration/JacobiMethod_Test.cpp
-    integration/GaussSeidelMethod_Test.cpp
-    integration/SuccessiveOverRelaxation_Test.cpp
-    integration/RedBlackSOR_Test.cpp
+    TestBox.cpp
+    integration/Smoothers_Test.cpp
     integration/SolverRelativePerformance_Test.cpp
     integration/TransientSimulation_Test.cpp
     integration/SurfaceBoundaryConditions_Test.cpp
