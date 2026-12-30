@@ -60,8 +60,6 @@ cmake --preset release
 cmake --build --preset release
 ```
 
-The same commands are in [build.sh](build.sh).
-
 ## Running
 
 ```bash
