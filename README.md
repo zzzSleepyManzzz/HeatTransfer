@@ -9,7 +9,7 @@ A C++23 desktop app for steady-state and transient 3D heat conduction in STL par
 
 ## Features
 
-- **STL import**: binary and ASCII files in millimetres, inches or metres, voxelised with libigl's fast winding number
+- **STL import**: binary and ASCII files in millimetres, inches or metres, voxelised with libigl's fast winding number. Parts over 30,000 triangles are decimated to 30,000 with meshoptimizer
 - **Surface picking**: triangles are grouped into surfaces at sharp edges. Click or Ctrl+click surfaces to set a fixed temperature, heat flux or convection
 - **Steady-state and transient analysis**: transient runs use backward Euler and can be played back one time step at a time
 - **Fast solver**: conjugate gradient preconditioned by a geometric multigrid V-cycle, parallelised with OpenMP
@@ -43,7 +43,7 @@ The iteration count stays almost constant as the grid grows, so the time grows l
 
 ## How it works
 
-1. **Import**: the STL reader detects binary or ASCII files, and the importer scales the triangles to metres.
+1. **Import**: the STL reader detects binary or ASCII files, and the importer scales the triangles to metres. Parts over 30,000 triangles are decimated to 30,000 by meshoptimizer, which keeps the 3D view at 60 FPS.
 2. **Voxelise**: the grid spacing comes from the number of cells along the part's longest side (200 by default). Grid points inside the part are found with libigl's fast winding number.
 3. **Split surfaces**: neighbouring triangles join the same surface unless the angle between them is above the split angle (30° by default). Each surface keeps its own boundary condition.
 4. **Discretise**: a vertex-centred finite-volume stencil on the voxel grid, with surface conditions applied to the boundary points.
@@ -99,4 +99,4 @@ Unit and integration tests use Catch2. GitHub Actions checks formatting with cla
 
 MIT, see [LICENSE](LICENSE).
 
-Third-party libraries: Eigen, libigl, GLFW, glad, Dear ImGui, ImPlot, ImPlot3D, nativefiledialog-extended, Tracy and Catch2. The Noto Sans fonts are under the [SIL Open Font License 1.1](assets/fonts/OFL.txt). All four example parts were made for this project.
+Third-party libraries: Eigen, libigl, meshoptimizer, GLFW, glad, Dear ImGui, ImPlot, ImPlot3D, nativefiledialog-extended, Tracy and Catch2. The Noto Sans fonts are under the [SIL Open Font License 1.1](assets/fonts/OFL.txt). All four example parts were made for this project.

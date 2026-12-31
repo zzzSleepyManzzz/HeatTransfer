@@ -1,8 +1,10 @@
 find_package(Threads REQUIRED)
+find_package(meshoptimizer REQUIRED)
 
 add_library(SimulationRunner
     src/AsyncSimulation.cpp
     src/ExampleParts.cpp
+    src/MeshDecimator.cpp
     src/PartImporter.cpp
     src/ResultExporter.cpp
     src/Simulation.cpp
@@ -19,6 +21,7 @@ target_link_libraries(SimulationRunner
     PUBLIC Threads::Threads
 
     PRIVATE IO
+    PRIVATE meshoptimizer::meshoptimizer
     PRIVATE Solver
     PRIVATE Tracy::TracyClient
     PRIVATE CompilerWarnings
