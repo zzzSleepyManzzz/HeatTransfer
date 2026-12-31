@@ -12,6 +12,7 @@ add_executable(unit_tests
     unit/Voxeliser_Test.cpp
     unit/SurfaceSplitter_Test.cpp
     unit/SurfaceMapper_Test.cpp
+    unit/MeshDecimator_Test.cpp
 )
 
 target_include_directories(unit_tests

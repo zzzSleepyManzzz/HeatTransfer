@@ -7,6 +7,7 @@
 #include <tracy/Tracy.hpp>
 
 #include "HeatTransfer/IO/StlReader.h"
+#include "HeatTransfer/SimulationRunner/MeshDecimator.h"
 
 namespace HeatTransfer::SimulationRunner
 {
@@ -15,7 +16,7 @@ namespace HeatTransfer::SimulationRunner
     {
         ZoneScoped;
 
-        auto triangles = IO::StlReader::Read(path);
+        auto triangles = MeshDecimator::Decimate(IO::StlReader::Read(path));
 
         Eigen::Vector3d corner = triangles[0].Vertices[0];
 
