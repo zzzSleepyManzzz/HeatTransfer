@@ -35,6 +35,8 @@ namespace HeatTransfer::Visualisation
                                          Core::TrackingMetric statistic) const;
 
     private:
+        static constexpr double RESIDUAL_LOG_DECADES = 4.0;
+
         std::shared_ptr<Core::Tensor3d> _temperature;
         std::shared_ptr<Core::Tensor3d> _residual;
 
@@ -64,6 +66,7 @@ namespace HeatTransfer::Visualisation
         PlotSeries _rmsResiduals;
 
         void ComputeFieldRanges();
+        Core::Tensor3d ToLogScale(Core::Tensor3d residual) const;
         void PopulateTimeStepFields();
         Core::Tensor3d UpsampleSnapshot(const Core::Tensor3d& snapshot);
         void

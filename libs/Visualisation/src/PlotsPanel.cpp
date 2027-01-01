@@ -318,7 +318,8 @@ namespace HeatTransfer::Visualisation
     {
         auto data = _model->GetRenderFrameData();
 
-        const char* valueLabel = field == PlotField::RESIDUAL ? "Residual" : "Temperature [K]";
+        const char* valueLabel =
+            field == PlotField::RESIDUAL ? "log10(Residual)" : "Temperature [K]";
 
         ImGui::SameLine();
         ImPlot::PushColormap(colorMap);
