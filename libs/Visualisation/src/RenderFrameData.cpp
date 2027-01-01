@@ -1,6 +1,7 @@
 #include "HeatTransfer/Visualisation/RenderFrameData.h"
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 
 #include <tracy/Tracy.hpp>
@@ -27,6 +28,8 @@ namespace HeatTransfer::Visualisation
     {
         ComputeFieldRanges();
 
+        _residual = std::make_shared<Core::Tensor3d>(ToLogScale(*_residual));
+
         if (!_temperatureSnapshots.empty())
             PopulateTimeStepFields();
 
@@ -38,7 +41,6 @@ namespace HeatTransfer::Visualisation
         _temperatureMin = Core::Tensor3dStatistics::Min(*_temperature, *_pointMask);
         _temperatureMax = Core::Tensor3dStatistics::Max(*_temperature, *_pointMask);
 
-        _residualMin = Core::Tensor3dStatistics::Min(*_residual, *_pointMask);
         _residualMax = Core::Tensor3dStatistics::Max(*_residual, *_pointMask);
 
         for (std::size_t i = 0; i < _temperatureSnapshots.size(); i++)
@@ -51,11 +53,20 @@ namespace HeatTransfer::Visualisation
             _temperatureMax = std::max(
                 _temperatureMax, Core::Tensor3dStatistics::Max(temperature, *_snapshotPointMask));
 
-            _residualMin = std::min(_residualMin,
-                                    Core::Tensor3dStatistics::Min(residual, *_snapshotPointMask));
             _residualMax = std::max(_residualMax,
                                     Core::Tensor3dStatistics::Max(residual, *_snapshotPointMask));
         }
+
+        _residualMax = std::log10(std::max(_residualMax, std::numeric_limits<double>::min()));
+        _residualMin = _residualMax - RESIDUAL_LOG_DECADES;
+    }
+
+    Core::Tensor3d RenderFrameData::ToLogScale(Core::Tensor3d residual) const
+    {
+        auto values = Core::Tensor3dMapper::AsVector(residual);
+        values = values.array().max(std::pow(10.0, _residualMin)).log10();
+
+        return residual;
     }
 
     void RenderFrameData::PopulateTimeStepFields()
@@ -145,7 +156,7 @@ namespace HeatTransfer::Visualisation
         _timeStep = std::clamp(timeStep, 0, GetNumberOfTimeSteps());
 
         *_temperature = UpsampleSnapshot(*_temperatureSnapshots[_timeStep]);
-        *_residual = UpsampleSnapshot(*_residualSnapshots[_timeStep]);
+        *_residual = ToLogScale(UpsampleSnapshot(*_residualSnapshots[_timeStep]));
     }
 
     Core::Tensor3d RenderFrameData::UpsampleSnapshot(const Core::Tensor3d& snapshot)
